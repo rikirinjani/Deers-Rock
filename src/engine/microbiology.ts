@@ -1,6 +1,7 @@
 import type { HospitalState } from "./state-store.js";
 import type { Clock } from "./clock.js";
 import { EventQueue } from "./event-queue.js";
+import { C } from "./world-counters.js";
 
 export type MicrobeType = "gram_positive" | "gram_negative" | "fungus" | "parasite";
 export type MicroTestType = "gram_stain" | "culture" | "sensitivity" | "pcr" | "rapid_antigen";
@@ -42,8 +43,7 @@ const SENSITIVITY_PANEL: Record<string, string[]> = {
   "Pseudomonas aeruginosa": ["Ceftazidime S", "Meropenem S", "Ciprofloxacin S", "Gentamicin R"],
 };
 
-let orderCounter = 0;
-export function resetMicrobiologyCounter(): void { orderCounter = 0; }
+export function resetMicrobiologyCounter(): void { C().micro = 0; }
 
 export function initMicroState(): MicroState {
   return { orders: new Map() };
@@ -75,12 +75,12 @@ export function microbiologyHandler(state: HospitalState, clock: Clock, _queue: 
     const alreadyOrdered = openOrderPatients.has(enc.patientId);
 
     if (hasMicroDx && !alreadyOrdered && clock.rng() > 0.7 && clock.tick > 10) {
-      orderCounter++;
-      const specimen = ["Blood", "Sputum", "Urine", "Stool", "Wound swab", "CSF"][orderCounter % 6]!;
+      C().micro++;
+      const specimen = ["Blood", "Sputum", "Urine", "Stool", "Wound swab", "CSF"][C().micro % 6]!;
       const testTypes: MicroTestType[] = ["gram_stain", "culture", "sensitivity", "pcr"];
       const testType = testTypes[Math.floor(clock.rng() * 4)]!;
-      newOrders.set(`MICRO-${orderCounter}`, {
-        id: `MICRO-${orderCounter}`, encounterId: enc.id, patientId: enc.patientId,
+      newOrders.set(`MICRO-${C().micro}`, {
+        id: `MICRO-${C().micro}`, encounterId: enc.id, patientId: enc.patientId,
         specimen, testType, status: "pending",
         orderedAt: clock.hospitalTimeMs, completedAt: null,
         organism: null, gramStain: null, sensitivity: [],

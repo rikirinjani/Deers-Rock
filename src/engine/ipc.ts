@@ -1,6 +1,7 @@
 import type { HospitalState } from "./state-store.js";
 import type { Clock } from "./clock.js";
 import { EventQueue } from "./event-queue.js";
+import { C } from "./world-counters.js";
 
 export interface InfectionCase {
   id: string; encounterId: string; patientId: string;
@@ -22,8 +23,7 @@ const INFECTION_TYPES = [
 
 const OUTBREAK_ORGANISMS = ["MRSA", "VRE", "CRE", "ESBL", "C. difficile", "Carbapenemase producer"];
 
-let caseCounter = 0;
-export function resetIpcCounter(): void { caseCounter = 0; }
+export function resetIpcCounter(): void { C().ipc = 0; }
 
 export function initIpcState(rng?: () => number): IpcState {
   const rand = rng ?? Math.random;
@@ -48,9 +48,9 @@ export function ipcHandler(state: HospitalState, clock: Clock, _queue: EventQueu
     if (!patient) continue;
     const infectionRisk = patient.diagnoses.some(d => ["J15", "J12", "A09", "N39", "K35", "A91", "J44", "E10"].includes(d.code));
     if (infectionRisk && clock.rng() > 0.98) {
-      caseCounter++;
+      C().ipc++;
       newCases.push({
-        id: `IPC-${caseCounter}`, encounterId: enc.id, patientId: enc.patientId,
+        id: `IPC-${C().ipc}`, encounterId: enc.id, patientId: enc.patientId,
         infectionType: INFECTION_TYPES[Math.floor(clock.rng() * INFECTION_TYPES.length)]!,
         organism: OUTBREAK_ORGANISMS[Math.floor(clock.rng() * OUTBREAK_ORGANISMS.length)]!,
         ward: "General Ward",

@@ -43,27 +43,14 @@ import { agentHandler, initAgentState } from "../agent/system.js";
 import { referralHandler, initReferralState } from "../referral/system.js";
 import { ambulanceHandler, initAmbulanceState } from "../referral/ambulance.js";
 import { jrProvenanceHandler, initJrState } from "../referral/jr-provenance.js";
-import { dischargePlanningHandler, resetDischargePlanCounter } from "./discharge-planning.js";
+import { dischargePlanningHandler } from "./discharge-planning.js";
 import { sickLeaveHandler, initSickLeaveState } from "../agent/system.js";
 import { kamarJenazahHandler, initKamarJenazahState } from "./kamar-jenazah.js";
 import { appointmentHandler, initAppointmentState } from "./appointment-scheduling.js";
-import { aiCoderHandler, resetCoderProfiles } from "./ai-coder.js";
-import { generateAgentPool, resetAgentCounter } from "../agent/generator.js";
+import { aiCoderHandler } from "./ai-coder.js";
+import { generateAgentPool } from "../agent/generator.js";
 import { REFERRAL_FACILITIES } from "../identity/data.js";
-import { resetPatientCounter } from "../patient/generator.js";
-import { getIdentityLocale } from "../locale/registry.js";
-import { resetChargeCounter } from "./charge-generator.js";
-import { resetCssdCounters } from "./cssd.js";
-import { resetDialysisCounters } from "./dialysis.js";
-import { resetScenarioCounter } from "./scenario.js";
-import { resetBloodBankCounters } from "./blood-bank.js";
-import { resetClinicalNutritionCounters } from "./clinical-nutrition.js";
-import { resetIpcCounter } from "./ipc.js";
-import { resetMicrobiologyCounter } from "./microbiology.js";
-import { resetPathologyCounter } from "./pathology.js";
-import { resetMmConferenceCounter } from "./mm-conference.js";
-import { resetRadiotherapyCounters } from "./radiotherapy.js";
-import { resetBiomedCounter } from "./biomedical-engineering.js";
+import { createWorldCounters, withCounters, syncDefaultCounters, type WorldCounters } from "./world-counters.js";
 import { resetJournalPurgeTick, resetJournalExportTick } from "./journal.js";
 import { takeSnapshot as takeOutcomeSnapshot } from "./outcome-snapshot.js";
 
@@ -73,17 +60,21 @@ export interface World {
   queue: EventQueue;
   handlers: ((state: HospitalState, clock: Clock, queue: EventQueue) => HospitalState)[];
   journalPath: string | null;
+  /** Per-world ID/content counters (not part of HospitalState). */
+  counters: WorldCounters;
 }
 
 export function createWorld(patientCount: number = 100, journalPath?: string, seed?: number): World {
-  // Phase B: reset all module-global ID counters for same-process determinism
-  resetPatientCounter(); getIdentityLocale().resetCounters(); resetAgentCounter();
-  resetChargeCounter(); resetCssdCounters(); resetDialysisCounters();
-  resetScenarioCounter(); resetBloodBankCounters(); resetClinicalNutritionCounters();
-  resetIpcCounter(); resetMicrobiologyCounter(); resetPathologyCounter();
-  resetMmConferenceCounter(); resetRadiotherapyCounters(); resetBiomedCounter();
+  const counters = createWorldCounters();
+  const world = withCounters(counters, () => createWorldInner(patientCount, journalPath, seed, counters));
+  syncDefaultCounters(counters);
+  return world;
+}
+
+function createWorldInner(patientCount: number, journalPath: string | undefined, seed: number | undefined, counters: WorldCounters): World {
+  // Per-world counters replace the old module-global reset list. The journal
+  // is still one process-wide file, so its tick markers stay global.
   resetJournalPurgeTick(); resetJournalExportTick();
-  resetCoderProfiles(); resetDischargePlanCounter();
 
   const worldRng = seed !== undefined ? createRng(seed).next : undefined;
   const effectiveRng = worldRng;
@@ -127,6 +118,7 @@ export function createWorld(patientCount: number = 100, journalPath?: string, se
     queue: new EventQueue(),
     journalPath: jp,
     handlers: buildHandlers(),
+    counters,
   };
 }
 
@@ -289,6 +281,10 @@ function logStateDiff(snap: ReturnType<typeof snapshotState>, state: HospitalSta
 }
 
 export function step(world: World): World {
+  return withCounters(world.counters, () => stepInner(world));
+}
+
+function stepInner(world: World): World {
   const newClock = tick(world.clock);
   const dueEvents = world.queue.dueEvents(newClock.tick);
   let state = world.state;
@@ -522,5 +518,7 @@ export function resumeWorld(state: HospitalState, startTick: number, journalPath
     queue,
     journalPath,
     handlers: buildHandlers(),
+    // Counters are not persisted by snapshots; a resumed world starts fresh.
+    counters: createWorldCounters(),
   };
 }

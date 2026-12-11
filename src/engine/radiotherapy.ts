@@ -4,6 +4,7 @@ import { EventQueue } from "./event-queue.js";
 import type { Charge } from "../patient/schema.js";
 import { appendCharge } from "./charge-generator.js";
 import { radiotherapyPrice } from "./price-tables.js";
+import { C } from "./world-counters.js";
 
 export type RadiotherapyModality = "external_beam" | "brachytherapy" | "stereotactic" | "imrt" | "electron";
 
@@ -40,9 +41,7 @@ export interface RadiotherapyState {
   equipment: RtEquipment[];
 }
 
-let planCounter = 0;
-let fracCounter = 0;
-export function resetRadiotherapyCounters(): void { planCounter = 0; fracCounter = 0; }
+export function resetRadiotherapyCounters(): void { C().rtPlan = 0; C().rtFrac = 0; }
 
 const MODALITY_BY_DX: Record<string, RadiotherapyModality> = {
   C50: "external_beam", C18: "imrt", C22: "external_beam",
@@ -96,12 +95,12 @@ export function radiotherapyHandler(state: HospitalState, clock: Clock, _queue: 
     if (alreadyPlanned) continue;
     if (clock.rng() > 0.6) continue;
 
-    planCounter++;
+    C().rtPlan++;
     const modality = MODALITY_BY_DX[cancerDx.code] ?? "external_beam";
     const fractions = modality === "brachytherapy" ? 3 : modality === "stereotactic" ? 5 : modality === "electron" ? 15 : 28;
     const dosePerFrac = modality === "brachytherapy" ? 7 : modality === "stereotactic" ? 8 : modality === "electron" ? 2 : 1.8;
     newPlans.push({
-      id: `RT-${planCounter}`, encounterId: enc.id, patientId: enc.patientId,
+      id: `RT-${C().rtPlan}`, encounterId: enc.id, patientId: enc.patientId,
       diagnosis: cancerDx.name, modality,
       fractionsPlanned: fractions, fractionsDelivered: 0,
       dosePerFractionGy: dosePerFrac, totalDoseGy: Math.round(dosePerFrac * fractions * 10) / 10,
@@ -116,9 +115,9 @@ export function radiotherapyHandler(state: HospitalState, clock: Clock, _queue: 
       newPlans[pi] = { ...p, status: "in_progress", startedAt: clock.hospitalTimeMs };
     }
     if (p.status === "in_progress" && clock.tick % 4 === 0 && p.fractionsDelivered < p.fractionsPlanned) {
-      fracCounter++;
+      C().rtFrac++;
       newFracs.push({
-        id: `FRAC-${fracCounter}`, planId: p.id,
+        id: `FRAC-${C().rtFrac}`, planId: p.id,
         fractionNumber: p.fractionsDelivered + 1,
         deliveredAt: clock.hospitalTimeMs,
         doseGy: p.dosePerFractionGy,

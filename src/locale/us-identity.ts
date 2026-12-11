@@ -17,6 +17,7 @@ import type { Address, Gender, Identity, MaritalStatus, Religion } from "../iden
 import type { IIdentityLocale } from "./contracts.js";
 import { pickState, US_STATE_BY_FIPS } from "./us-geography.js";
 import { SIM_REFERENCE_YEAR } from "../identity/reference-year.js";
+import { C } from "../engine/world-counters.js";
 
 /** Fixed simulation reference year for ages (no wall clock); shared with the Indonesian locale. */
 export const US_REFERENCE_YEAR = SIM_REFERENCE_YEAR;
@@ -79,8 +80,7 @@ function staffLicencePrefix(role: string): string {
   return "LIC";
 }
 
-let mrnCounter = 0;
-export function resetMrnCounter(): void { mrnCounter = 0; }
+export function resetMrnCounter(): void { C().mrn = 0; }
 
 function band(u: number): [number, number] {
   for (const [cum, lo, hi] of AGE_BANDS) if (u < cum) return [lo, hi];
@@ -97,8 +97,8 @@ export class USIdentityLocale implements IIdentityLocale {
     // Fixed draw order (IDENTITY_DRAWS = 10), all drawn up front.
     const [bandDraw, ageDraw, monthDraw, dayDraw, stateDraw, streetDraw, numberDraw, zipDraw, maritalDraw, religionDraw] =
       Array.from({ length: IDENTITY_DRAWS }, () => rand()) as [number, number, number, number, number, number, number, number, number, number];
-    mrnCounter++;
-    const mrn = String(10_000_000 + mrnCounter);
+    C().mrn++;
+    const mrn = String(10_000_000 + C().mrn);
 
     const [lo, hi] = band(bandDraw);
     const age = lo + Math.floor(ageDraw * (hi - lo + 1));
