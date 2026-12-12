@@ -1,6 +1,7 @@
 import type { HospitalState } from "./state-store.js";
 import type { Clock } from "./clock.js";
 import { EventQueue } from "./event-queue.js";
+import { C } from "./world-counters.js";
 
 export type ScenarioType = "earthquake" | "forest_fire" | "sunken_ship" | "pandemic" | "industrial_accident" | "mass_casualty" | "tsunami";
 
@@ -108,8 +109,7 @@ const SCENARIO_DEFS: ScenarioDefinition[] = [
   },
 ];
 
-let scenarioCounter = 0;
-export function resetScenarioCounter(): void { scenarioCounter = 0; }
+export function resetScenarioCounter(): void { C().scenario = 0; }
 
 export function initScenarioState(): ScenarioState {
   return { active: null, history: [], cooldownTicks: 0 };
@@ -165,12 +165,12 @@ export function scenarioHandler(state: HospitalState, clock: Clock, _queue: Even
       if (mappedType) {
         const def = SCENARIO_DEFS.find(d => d.type === mappedType);
         if (def) {
-          scenarioCounter++;
+          C().scenario++;
           // Fixed severity for macro-disaster: deterministic, moderate (0.6)
           const severity = 0.6;
           const duration = def.minDuration + Math.floor((def.maxDuration - def.minDuration) * 0.5);
           active = {
-            id: `SC-${scenarioCounter}`, type: def.type, name: def.name,
+            id: `SC-${C().scenario}`, type: def.type, name: def.name,
             severity, startTick: clock.tick, durationTicks: duration,
             phase: "ramping", currentSurge: 0, currentMortalityBoost: 0,
           };
@@ -190,11 +190,11 @@ export function scenarioHandler(state: HospitalState, clock: Clock, _queue: Even
         if (clock.tick < def.minTick) continue;
         const prob = def.baseProbability * (1 + cooldown / 500);
         if (clock.rng() < prob) {
-          scenarioCounter++;
+          C().scenario++;
           const severity = 0.3 + clock.rng() * 0.7;
           const duration = def.minDuration + Math.floor(clock.rng() * (def.maxDuration - def.minDuration));
           active = {
-            id: `SC-${scenarioCounter}`, type: def.type, name: def.name,
+            id: `SC-${C().scenario}`, type: def.type, name: def.name,
             severity, startTick: clock.tick, durationTicks: duration,
             phase: "ramping", currentSurge: 0, currentMortalityBoost: 0,
           };

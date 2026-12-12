@@ -1,6 +1,7 @@
 import type { Patient, Gender, Vitals, Diagnosis, BloodType, Rhesus } from "./schema.js";
 import { getIdentityLocale, getCaseMix } from "../locale/registry.js";
 import { ICD10_DIAGNOSES } from "./icd-pool.js";
+import { C } from "../engine/world-counters.js";
 export { dengueAgeFactor } from "./icd-pool.js";
 
 const firstNames: Record<Gender, string[]> = {
@@ -70,12 +71,11 @@ const ALLERGIES_POOL = ["None", "None", "None", "Penicillin", "Sulfa", "NSAIDs",
 /** Every ICD-10 category the generator can assign (illness-model coverage is tested against it). */
 export const GENERATOR_ICD_CODES: string[] = Array.from(new Set(ICD10_DIAGNOSES.map(d => d.code)));
 
-let patientCounter = 0;
-export function resetPatientCounter(): void { patientCounter = 0; }
+export function resetPatientCounter(): void { C().patient = 0; }
 
 export function generatePatient(rng?: () => number): Patient {
   const rand = rng ?? Math.random;
-  patientCounter++;
+  C().patient++;
   const gender: Gender = rand() > 0.5 ? "male" : "female";
   const locale = getIdentityLocale();
   const identity = locale.identity(gender, rng);
@@ -85,7 +85,7 @@ export function generatePatient(rng?: () => number): Patient {
   const rhesus = pickRandom(RHESUS, rng);
 
   const patient: Patient = {
-    id: `PAT-${String(patientCounter).padStart(4, "0")}`,
+    id: `PAT-${String(C().patient).padStart(4, "0")}`,
     name: locale.patientName ? locale.patientName(gender, rng) : `${pickRandom(firstNames[gender], rng)} ${pickRandom(lastNames, rng)}`,
     age,
     gender,

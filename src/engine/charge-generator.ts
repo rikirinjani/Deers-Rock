@@ -3,9 +3,9 @@ import type { Clock } from "./clock.js";
 import type { Charge, ChargeCategory } from "../patient/schema.js";
 import { CHARGE_RATES, ROOM_CLASS_MULTIPLIER } from "./billing/indonesia-charges.js";
 import { getChargePolicy } from "./billing/registry.js";
+import { C } from "./world-counters.js";
 
-let chargeCounter = 0;
-export function resetChargeCounter(): void { chargeCounter = 0; }
+export function resetChargeCounter(): void { C().charge = 0; }
 
 /** ADR-015 D1: optional item-level pricing fields on a charge. */
 export interface ChargePrice {
@@ -35,10 +35,10 @@ export function generateCharge(
   category: ChargeCategory, description: string, amount?: number,
   price?: ChargePrice
 ): Map<string, Charge> {
-  chargeCounter++;
+  C().charge++;
   const newCharges = new Map(charges);
-  newCharges.set(`CHG-${chargeCounter}-${patientId}`, {
-    id: `CHG-${chargeCounter}-${patientId}`,
+  newCharges.set(`CHG-${C().charge}-${patientId}`, {
+    id: `CHG-${C().charge}-${patientId}`,
     encounterId, patientId,
     category,
     description,
@@ -64,9 +64,9 @@ export function appendCharge(
   category: ChargeCategory, description: string, amount?: number,
   price?: ChargePrice
 ): Map<string, Charge> {
-  chargeCounter++;
-  charges.set(`CHG-${chargeCounter}-${patientId}`, {
-    id: `CHG-${chargeCounter}-${patientId}`,
+  C().charge++;
+  charges.set(`CHG-${C().charge}-${patientId}`, {
+    id: `CHG-${C().charge}-${patientId}`,
     encounterId, patientId,
     category,
     description,
