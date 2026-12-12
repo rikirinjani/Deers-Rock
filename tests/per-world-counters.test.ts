@@ -52,4 +52,38 @@ describe("per-world counters: worlds in one process do not affect each other", (
     const inter = runInterleaved(false, 120);
     for (let i = 0; i < 3; i++) expect(runAlone(42 + i, 120)).toEqual(inter[i]);
   }, 120_000);
+
+  const strip = (w: World): World => { const { counters: _c, ...rest } = w; return rest as World; };
+
+  it("a World rebuilt without counters (adapter-style) steps without throwing, deterministically, and keeps counters", () => {
+    delete process.env.DR_ADMISSION_PROB;
+    const run = () => {
+      let w = strip(createWorld(45, undefined, 42));
+      for (let s = 0; s < 60; s++) w = step(w);
+      expect(w.counters).toBeDefined();
+      return json(w);
+    };
+    expect(run()).toEqual(run());
+  }, 60_000);
+
+  it("two counter-less worlds stepped interleaved do not affect each other", () => {
+    delete process.env.DR_ADMISSION_PROB;
+    const alone = (seed: number) => { let w = strip(createWorld(45, undefined, seed)); for (let s = 0; s < 80; s++) w = step(w); return json(w); };
+    const A = [strip(createWorld(45, undefined, 42)), strip(createWorld(45, undefined, 43))];
+    let [a, b] = A as [World, World];
+    for (let s = 0; s < 80; s++) { a = step(a); b = step(b); }
+    expect(json(a)).toEqual(alone(42));
+    expect(json(b)).toEqual(alone(43));
+  }, 60_000);
+
+  it("a fork (world copy with counters copied) continues IDs identically to an uninterrupted run", () => {
+    delete process.env.DR_ADMISSION_PROB;
+    let w = createWorld(45, undefined, 42);
+    for (let s = 0; s < 60; s++) w = step(w);
+    // EventQueue is mutable and cannot be cloned, so only the fork steps on from here.
+    let f: World = { ...w, counters: { ...w.counters! } };
+    for (let s = 0; s < 60; s++) f = step(f);
+    expect(json(f)).toEqual(runAlone(42, 120));
+    expect(f.counters).toBeDefined();
+  }, 60_000);
 });

@@ -61,7 +61,7 @@ export interface World {
   handlers: ((state: HospitalState, clock: Clock, queue: EventQueue) => HospitalState)[];
   journalPath: string | null;
   /** Per-world ID/content counters (not part of HospitalState). */
-  counters: WorldCounters;
+  counters?: WorldCounters;
 }
 
 export function createWorld(patientCount: number = 100, journalPath?: string, seed?: number): World {
@@ -281,7 +281,11 @@ function logStateDiff(snap: ReturnType<typeof snapshotState>, state: HospitalSta
 }
 
 export function step(world: World): World {
-  return withCounters(world.counters, () => stepInner(world));
+  // A World rebuilt without counters (e.g. by an external adapter) gets a fresh set,
+  // stored on the returned world so later steps continue from it.
+  const counters = world.counters ?? createWorldCounters();
+  const next = withCounters(counters, () => stepInner(world));
+  return next.counters === counters ? next : { ...next, counters };
 }
 
 function stepInner(world: World): World {
