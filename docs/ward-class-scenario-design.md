@@ -163,6 +163,8 @@ Same grid, seeds and lite world as section 13 (Kaggle kernel `hoe-grid-12-4s`, c
 
 ## 15. KRIS and regulation note (2026-11-18). SECONDARY SOURCES ONLY (news and aggregator sites), NOT PRIMARY TEXT
 
+**ON HOLD INDEFINITELY (owner, 2026-12-23):** no KRIS modelling until there is news from the regulator.
+
 The owner's session relayed the facts below from news and aggregator pages. None was checked against the primary legal text (Perpres, Permenkes, Kemenkes circulars). Treat all of it as unconfirmed.
 
 - **(a) KRIS deadline and status.** Perpres 59/2024 required KRIS (Kelas Rawat Inap Standar) by 30 June 2025; the Health Minister proposed an extension to 31 December 2025. 2026 status is **conflicting**: January 2026 sources say the classes were not officially removed and iuran stayed class-based; August 2026 aggregator sites say the rollout is phased over two years with no new iuran as of 2 August 2026. Unconfirmed.

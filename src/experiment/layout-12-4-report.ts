@@ -58,7 +58,8 @@ export function effectiveRouting(f: RunFile): RoutingMode {
 const routingLabel = (r: RoutingMode) => (r === "spill" ? " - SPILL-ALLOWED ROUTING (sensitivity)" : r === "strict" ? " - STRICT ROUTING (sensitivity)" : ` - RULE-AWARE ROUTING (BPJS tier mix K3/K2/K1 = ${r.slice(5).replace(/-r$/, "").replace(/-/g, "/")}${r.endsWith("-r") ? ", Kelas 1 reserved for the K1 tier" : ""})`);
 
 export function pairRuns(files: RunFile[], variant: Variant = "B", routing: RoutingMode = "spill"): Pair[] {
-  files = files.filter((f) => effectiveRouting(f) === routing);
+  // Runs of the Kelas 1 size sweep (k1Beds set) belong to layout-12-4-k1size.ts, not to these pages.
+  files = files.filter((f) => effectiveRouting(f) === routing && f.k1Beds === undefined);
   const key = (f: RunFile) => `${f.arrivalsPerDay}|${f.seed}`;
   const a = new Map(files.filter((f) => f.layout === baseOf(variant)).map((f) => [key(f), f]));
   const pairs: Pair[] = [];
@@ -114,7 +115,7 @@ export function buildReport(files: RunFile[], variant: Variant = "B", routing: R
   add(`- Same demand in both layouts, paired by seed and rate (checked: arrival digests are identical). Deltas are ${variant} minus ${base}.`);
   if (routing.startsWith("rule-")) {
     const mix = routing.slice(5).replace(/-r$/, "").replace(/-/g, "/");
-    add(`- Routing: RULE-AWARE. BPJS Kesehatan members are split by entitlement tier, K3 (PBI included) / K2 / K1 = ${mix} percent (**UNSOURCED placeholder mix**; tier = zero-rng hash of the patient id). Each tier uses its own class first and is moved ONE class up when its class is full (K3 to K2, K2 to K1, K1 stays in K1, no VIP), the hospital absorbs the cost. Voluntary upgrade is out of scope. Other payers follow DEFAULT_ROUTING. The rules come from secondary sources (news), not primary text. No layout has Kelas 1 beds, so the K1 tier (a share of BPJS Kesehatan demand) is placed nowhere and is diverted in every layout: it removes demand equally from A, B and C. In layout A (no Kelas 3) the K3 tier is placed in K2 as a forced upgrade.`);
+    add(`- Routing: RULE-AWARE. BPJS Kesehatan members are split by entitlement tier, K3 (PBI included) / K2 / K1 = ${mix} ${mix.split("/").reduce((s, x) => s + Number(x), 0) === 100 ? "percent" : "as relative weights"} (**UNSOURCED placeholder mix**; tier = zero-rng hash of the patient id). Each tier uses its own class first and is moved ONE class up when its class is full (K3 to K2, K2 to K1, K1 stays in K1, no VIP), the hospital absorbs the cost. Voluntary upgrade is out of scope. Other payers follow DEFAULT_ROUTING. The rules come from secondary sources (news), not primary text. No layout has Kelas 1 beds, so the K1 tier (a share of BPJS Kesehatan demand) is placed nowhere and is diverted in every layout: it removes demand equally from A, B and C. In layout A (no Kelas 3) the K3 tier is placed in K2 as a forced upgrade.`);
   } else if (routing === "strict") {
     add("- Routing: STRICT. Each payer may use only its own class (BPJS Kesehatan, Jasa Raharja and Self-pay: Kelas 3; Private Insurance and BPJS Ketenagakerjaan: Kelas 2); no spillover. A payer whose own class has no bed in the layout is never placed and ends diverted. Layout A has no Kelas 3, so it cannot place BPJS Kesehatan, Jasa Raharja or Self-pay patients at all: this is a deliberately harsh reading of the owner's premise (more BPJS inpatients), not a tuned one.");
   } else {

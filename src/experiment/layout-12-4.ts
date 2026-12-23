@@ -15,7 +15,7 @@
  * so a timeout keeps the runs that completed. Long runs are heavy: Kaggle or a VPS, never the
  * laptop (owner rule).
  *
- * CLI: npx tsx src/experiment/layout-12-4.ts <A|B|C|A1|B1|C1> <arrivalsPerDay> <seed> <days> <outDir> [strict|rule-K3-K2-K1]
+ * CLI: npx tsx src/experiment/layout-12-4.ts <A|B|C|A1|B1|C1> <arrivalsPerDay> <seed> <days> <outDir> [strict|rule-K3-K2-K1[-r]] [k1Beds]
  */
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -33,10 +33,12 @@ export const K1_WARD_BEDS = 4;
 
 export const BEDS_PER_ROOM = { "kelas-2": 2, "kelas-3": 4 } as const;
 
-export function layoutFor(key: LayoutKey): HospitalLayout {
+/** `k1Beds` sizes the Kelas 1 ward of A1, B1, C1 (default 4, whole 2-bed rooms); ignored for A, B, C. */
+export function layoutFor(key: LayoutKey, k1Beds: number = K1_WARD_BEDS): HospitalLayout {
   if (key.endsWith("1")) {
+    if (!Number.isInteger(k1Beds) || k1Beds < 2 || k1Beds % 2 !== 0) throw new Error(`k1Beds must be a positive even number, got ${k1Beds}`);
     const base = layoutFor(key.slice(0, 1) as BaseLayoutKey);
-    return { ...base, name: `${base.name} + ${K1_WARD_BEDS} K1 beds`, wards: [...base.wards, { ward: "General K1", roomClass: "kelas-1", specialties: "general", beds: K1_WARD_BEDS, bedsPerRoom: 2 }] };
+    return { ...base, name: `${base.name} + ${k1Beds} K1 beds`, wards: [...base.wards, { ward: "General K1", roomClass: "kelas-1", specialties: "general", beds: k1Beds, bedsPerRoom: 2 }] };
   }
   const room = (rooms: number, cls: "kelas-2" | "kelas-3") => rooms * BEDS_PER_ROOM[cls];
   if (key === "C") {
@@ -91,6 +93,8 @@ export interface RunFile {
   layout: LayoutKey;
   /** Routing table: "spill" = DEFAULT_ROUTING (default, also when absent in older files), "strict" = own class only. */
   routing?: RoutingMode;
+  /** Kelas 1 ward size of A1, B1, C1 when it is not the default 4 (absent = 4). */
+  k1Beds?: number;
   arrivalsPerDay: number;
   seed: number;
   days: number;
@@ -99,25 +103,26 @@ export interface RunFile {
   record: RunRecord;
 }
 
-export function runOne(layout: LayoutKey, arrivalsPerDay: number, seed: number, days: number, onDay?: (d: number, wallS: number) => void, routing: RoutingMode = STANDARD_MODE): RunFile {
+export function runOne(layout: LayoutKey, arrivalsPerDay: number, seed: number, days: number, onDay?: (d: number, wallS: number) => void, routing: RoutingMode = STANDARD_MODE, k1Beds: number = K1_WARD_BEDS): RunFile {
   const t0 = Date.now();
-  let w = createLiteScenarioWorld(seed, layoutFor(layout), { arrivalsPerDay, waitLimitMinutes: WAIT_LIMIT_MINUTES, ...(routingFor(routing) ? { routing: routingFor(routing) } : {}) });
+  let w = createLiteScenarioWorld(seed, layoutFor(layout, k1Beds), { arrivalsPerDay, waitLimitMinutes: WAIT_LIMIT_MINUTES, ...(routingFor(routing) ? { routing: routingFor(routing) } : {}) });
   for (let d = 1; d <= days; d++) {
     w = runWorld(w, 1440);
     onDay?.(d, (Date.now() - t0) / 1000);
   }
-  return { layout, routing, arrivalsPerDay, seed, days, waitLimitMinutes: WAIT_LIMIT_MINUTES, wallSeconds: (Date.now() - t0) / 1000, record: runRecord(w.state) };
+  return { layout, routing, ...(layout.endsWith("1") && k1Beds !== K1_WARD_BEDS ? { k1Beds } : {}), arrivalsPerDay, seed, days, waitLimitMinutes: WAIT_LIMIT_MINUTES, wallSeconds: (Date.now() - t0) / 1000, record: runRecord(w.state) };
 }
 
 if (process.argv[1] && process.argv[1].replace(/\\/g, "/").endsWith("layout-12-4.ts")) {
-  const [key, rate, seed, days, outDir, mode] = process.argv.slice(2);
+  const [key, rate, seed, days, outDir, mode, k1] = process.argv.slice(2);
   const routing: RoutingMode = parseRoutingMode(mode);
   if (!key || !rate || !seed || !days || !outDir || !(LAYOUT_KEYS as readonly string[]).includes(key)) {
-    console.error("usage: layout-12-4.ts <A|B|C|A1|B1|C1> <arrivalsPerDay> <seed> <days> <outDir>");
+    console.error("usage: layout-12-4.ts <A|B|C|A1|B1|C1> <arrivalsPerDay> <seed> <days> <outDir> [mode] [k1Beds]");
     process.exit(2);
   }
-  const f = runOne(key as LayoutKey, Number(rate), Number(seed), Number(days), (d, s) => console.error(`${key} rate=${rate} seed=${seed} day ${d}/${days} wall ${s.toFixed(0)}s`), routing);
+  const k1Beds = k1 === undefined ? K1_WARD_BEDS : Number(k1);
+  const f = runOne(key as LayoutKey, Number(rate), Number(seed), Number(days), (d, s) => console.error(`${key} rate=${rate} seed=${seed} day ${d}/${days} wall ${s.toFixed(0)}s`), routing, k1Beds);
   mkdirSync(outDir, { recursive: true });
-  writeFileSync(join(outDir, `${key}_r${rate}_s${seed}${routing === "spill" ? "" : `_${routing}`}.json`), JSON.stringify(f));
+  writeFileSync(join(outDir, `${key}_r${rate}_s${seed}${routing === "spill" ? "" : `_${routing}`}${f.k1Beds ? `_k${f.k1Beds}` : ""}.json`), JSON.stringify(f));
   console.error(`done ${key} r${rate} s${seed} in ${f.wallSeconds.toFixed(0)}s, admitted ${f.record.ledger.length}`);
 }

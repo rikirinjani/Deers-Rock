@@ -368,7 +368,7 @@ Order: 10.1 → 10.2 → (10.3 ∥ 10.4) → 10.5 → 10.6. Owner decided 2026-1
 
 **Goal:** a hospital manager changes the ward and room-class layout (for example 10 Kelas 2 rooms become 5 Kelas 2 plus 10 Kelas 3) and compares occupancy, diverted patients and income on the same demand.
 
-**Owner decisions:** 2026-11-17: one ward per class, refits as layout changes between runs, default Indonesian layout untouched. 2026-11-18: rule-aware routing is the standard scenario setting; spill-allowed and strict stay as labelled sensitivities; a small Kelas 1 ward with its beds reserved for the K1 tier; KRIS skipped for now; beds per room K2 = 2, K3 = 4.
+**Owner decisions:** 2026-11-17: one ward per class, refits as layout changes between runs, default Indonesian layout untouched. 2026-11-18: rule-aware routing is the standard scenario setting; spill-allowed and strict stay as labelled sensitivities; a small Kelas 1 ward with its beds reserved for the K1 tier; KRIS skipped for now; beds per room K2 = 2, K3 = 4. 2026-12-23: KRIS on hold indefinitely, until there is news from the regulator; run the Kelas 1 ward size and zero-Kelas-1 mix sweeps.
 
 ### Milestone 12.0: Layout input ✅ (S)
 - [x] `createWorld(..., layout?)` and `createState(..., layout?)` take a `HospitalLayout` (`WardSpec`, `bedOrder` as-listed or class-neutral); default path unchanged and tested; Kaggle gate passed
