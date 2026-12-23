@@ -1,6 +1,6 @@
 import { createClock, tick, cloneClockWithRng, createRng, withSubStream, type Clock } from "./clock.js";
 import { EventQueue } from "./event-queue.js";
-import { createState, type HospitalState } from "./state-store.js";
+import { createState, type HospitalState, type HospitalLayout } from "./state-store.js";
 import { admissionHandler, dischargeScheduledPatients, newPatientHandler, vitalsUpdateHandler } from "./markov.js";
 import { cleanupHandler } from "./cleanup.js";
 import { outcomeHandler } from "./outcome-tracker.js";
@@ -52,6 +52,7 @@ import { generateAgentPool } from "../agent/generator.js";
 import { REFERRAL_FACILITIES } from "../identity/data.js";
 import { createWorldCounters, withCounters, syncDefaultCounters, type WorldCounters } from "./world-counters.js";
 import { resetJournalPurgeTick, resetJournalExportTick } from "./journal.js";
+import { initDemand, type DemandConfig } from "./scenario-demand.js";
 import { takeSnapshot as takeOutcomeSnapshot } from "./outcome-snapshot.js";
 
 export interface World {
@@ -64,14 +65,14 @@ export interface World {
   counters?: WorldCounters;
 }
 
-export function createWorld(patientCount: number = 100, journalPath?: string, seed?: number): World {
+export function createWorld(patientCount: number = 100, journalPath?: string, seed?: number, layout?: HospitalLayout, demand?: DemandConfig): World {
   const counters = createWorldCounters();
-  const world = withCounters(counters, () => createWorldInner(patientCount, journalPath, seed, counters));
+  const world = withCounters(counters, () => createWorldInner(patientCount, journalPath, seed, counters, layout, demand));
   syncDefaultCounters(counters);
   return world;
 }
 
-function createWorldInner(patientCount: number, journalPath: string | undefined, seed: number | undefined, counters: WorldCounters): World {
+function createWorldInner(patientCount: number, journalPath: string | undefined, seed: number | undefined, counters: WorldCounters, layout?: HospitalLayout, demand?: DemandConfig): World {
   // Per-world counters replace the old module-global reset list. The journal
   // is still one process-wide file, so its tick markers stay global.
   resetJournalPurgeTick(); resetJournalExportTick();
@@ -81,7 +82,9 @@ function createWorldInner(patientCount: number, journalPath: string | undefined,
   const patients = effectiveRng ? generatePatientPool(patientCount, effectiveRng) : generatePatientPool(patientCount);
   const jp = journalPath ?? null;
 
-  const state = createState(patients, {}, effectiveRng);
+  const state = createState(patients, {}, effectiveRng, layout);
+  // Epic XII 12.1: scenario demand stream and queue (absent = default admission path, unchanged)
+  if (demand) state._demand = initDemand(demand);
   const totalBeds = state.beds.size;
 
   const initialAgentState = initAgentState();
