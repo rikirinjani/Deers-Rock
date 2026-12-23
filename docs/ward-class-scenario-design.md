@@ -203,3 +203,18 @@ Routing built from the rules in section 15 (secondary sources, unverified): BPJS
 6. **What the results are NOT:** a forecast, a recommendation, or validated against any hospital. Every figure rests on unsourced inputs: tier mix, Kelas 1 ward size, fixed cost per bed-day, cost per bed-day by class, refit cost and downtime, arrival rates, stay length, tariffs, beds per room.
 
 **Not covered.** KRIS (skipped by the owner for now), voluntary upgrade, a finer Kelas 1 ward size sweep, a mix with no Kelas 1 members, refit cost and downtime inside the simulation (only arithmetic), the rest of the hospital.
+
+## 18. Kelas 1 ward size sweep and zero-Kelas-1 mixes (2026-12-23), SCENARIO AND SENSITIVITY, NOT A FORECAST
+
+**Run.** Three Kaggle kernels, `hoe-grid-12-5-m70`, `-m85`, `-m50` (dataset `hoe-src-12-5-096dd86`, commit `096dd86`), 7,284 runs, none failed. Same 11 rates, 20 seeds, 28 days, 7 warm-up days and reserved Kelas 1 beds as section 17. Pages: `docs/experiments/EPIC-XII-12-4-RESULTS-K1-WARD-SIZE.md` and `EPIC-XII-12-4-RESULTS-A-vs-{B,C}-RULE-{70-20-0,85-10-0,50-30-0}.md`.
+
+**Checks.** All 660 runs at the old 4-bed size equal the stored `hoe-grid-12-4k` records exactly. The Kelas 1 ward behaves identically in A1, B1 and C1 in 24 of 24 spot runs, so the size sweep uses A1 only. No run of a zero-Kelas-1 mix has a K1-tier arrival.
+
+**Findings.**
+1. **Ward size.** Size rule, fixed in code before the results: the smallest tested size at which at least 80 percent of seeds divert at most 5 percent of K1-tier arrivals. For 70/20/10: 4 beds at 2 to 4 arrivals/day, 6 at 4.5 to 8, 8 at 10, 10 at 14. For 85/10/5: 2 beds up to 4.5/day, 4 at 5 to 10, 6 at 14. For 50/30/20: 6 beds at 3 to 4.5/day, 8 at 5 to 6, 10 at 8, 12 at 10, 16 at 14. The K1 share, which is unsourced, moves the answer more than anything else here.
+2. **The assumed 4 beds are too few at high demand.** At 10/day the median share diverted is 21 percent (70/20/10), 54 percent (50/30/20) and 0 percent (85/10/5).
+3. **A ward that turns few patients away is often half empty.** Median occupancy at the size the rule picks at 10/day is 50 percent (70/20/10, 8 beds; 85/10/5, 4 beds) and 69 percent (50/30/20, 12 beds). The last beds earn little: for 70/20/10 at 10/day, going from 4 to 6 beds breaks even at a fixed cost of 336k IDR per added bed-day, and from 6 to 8 beds at 48k.
+4. **Zero-Kelas-1 mixes separate the two effects left open in section 16.** They keep each K3:K2 ratio and drop K1. At 10/day the median margin difference B minus A rises from 497M to 512M IDR (85/10/5), 395M to 443M (70/20/10) and 234M to 325M (50/30/20). The spread between mixes narrows from about 262M to 188M, so roughly 30 percent of it came from K1 demand that no layout could place and 70 percent from the K3:K2 split.
+5. **Conclusions of section 17 stand.** Without K1, B still leads A at every rate at zero fixed cost. The break-even demand moves down by about 0.2 to 1.6 arrivals/day and still never meets the 80 percent reliability rule. At equal beds (A versus C) C leads in the median at every rate, by 3 to 29M IDR per 21 days, with seeds disagreeing at most rates of 3/day and above.
+
+**Limits.** Counts are small: at low rates a seed has only 1 to 10 K1-tier arrivals, so one diverted patient already breaks the 5 percent limit and the rule is close to "nobody turned away". Both thresholds are assumptions. Reserved beds are an owner choice; if other payers could use empty Kelas 1 beds, occupancy and margin would differ (not run). All section 17 caveats apply.
