@@ -15,6 +15,7 @@
 import type { HospitalState } from "./state-store.js";
 import type { Clock } from "./clock.js";
 import type { MedicalChart } from "../patient/schema.js";
+import { C } from "./world-counters.js";
 import {
   lookupCbgTariff, getFullCbgTariff, inferSeverity,
   CC_LIST, listCbgGroups, type CbgEntry, type SeverityLevel,
@@ -43,12 +44,11 @@ const CODER_PROFILES: CoderProfile[] = [
 /** Restore coder profiles to their base accuracy. Profiles are module-global
  *  and mutated by recordCoderOutcome, so createWorld must reset them or one
  *  world's coder learning leaks into the next (same-process determinism). */
-export function resetCoderProfiles(): void {
-  for (const c of CODER_PROFILES) {
-    c.accuracy = c.baseAccuracy;
-    c.casesProcessed = 0;
-    c.correctAssignments = 0;
-  }
+export function resetCoderProfiles(): void { C().coderProfiles = null; }
+
+/** Per-world coder profiles (lazy copy of the base table; base is never mutated). */
+function coderProfiles(): CoderProfile[] {
+  return (C().coderProfiles ??= CODER_PROFILES.map(p => ({ ...p, icdPrefixes: [...p.icdPrefixes] })));
 }
 
 // ── ICD-10 Validation ─────────────────────────────────────────────────────
@@ -238,7 +238,7 @@ export function recordCoderOutcome(
   learnState.accuracyHistory.set(outcome.coderName, history);
 
   // Update coder profile accuracy
-  const profile = CODER_PROFILES.find(c => c.name === outcome.coderName);
+  const profile = coderProfiles().find(c => c.name === outcome.coderName);
   if (profile) {
     profile.casesProcessed++;
     if (outcome.correct) profile.correctAssignments++;
@@ -254,13 +254,13 @@ export function recordCoderOutcome(
 
 /** Get current accuracy for a coder */
 export function getCoderAccuracy(coderName: string): number {
-  const profile = CODER_PROFILES.find(c => c.name === coderName);
+  const profile = coderProfiles().find(c => c.name === coderName);
   return profile?.accuracy ?? 0.85;
 }
 
 /** Get all coder profiles (for API exposure) */
 export function getAllCoderProfiles(): CoderProfile[] {
-  return [...CODER_PROFILES];
+  return [...coderProfiles()];
 }
 
 // ── Main Handler ──────────────────────────────────────────────────────────
@@ -336,8 +336,8 @@ export function aiCoderHandler(state: HospitalState, clock: Clock, _queue: impor
 
 function pickBestCoder(primaryIcd: string, rng: () => number): string {
   const prefix = primaryIcd.charAt(0);
-  const specialists = CODER_PROFILES.filter(c => c.icdPrefixes.includes(prefix));
-  const pool = specialists.length > 0 ? specialists : CODER_PROFILES;
+  const specialists = coderProfiles().filter(c => c.icdPrefixes.includes(prefix));
+  const pool = specialists.length > 0 ? specialists : coderProfiles();
   return pool[Math.floor(rng() * pool.length)]!.name;
 }
 

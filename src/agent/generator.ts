@@ -2,6 +2,7 @@ import type { HospitalAgent, AgentRole, DepartmentCode, Spesialisasi, AgentPool 
 import { getIdentityLocale, getStaffing } from "../locale/registry.js";
 import { PROVINCES, STREET_NAMES, getRandomPostalCode } from "../identity/data.js";
 import { assignRoster } from "./roster.js";
+import { C } from "../engine/world-counters.js";
 
 const DOKTER_NAMES_M = ["dr. Agus", "dr. Bambang", "dr. Cahyono", "dr. Dwi", "dr. Eko", "dr. Faisal", "dr. Gatot", "dr. Hasan", "dr. Irwan", "dr. Joko", "dr. Kusno", "dr. Lukman", "dr. Marwan", "dr. Nurdin", "dr. Rahmat", "dr. Supardi", "dr. Taufik", "dr. Usman", "dr. Wawan", "dr. Yusuf"];
 const DOKTER_NAMES_F = ["dr. Ani", "dr. Dewi", "dr. Endang", "dr. Fitri", "dr. Gita", "dr. Hesti", "dr. Intan", "dr. Kartika", "dr. Lestari", "dr. Maya", "dr. Nurul", "dr. Putri", "dr. Ratna", "dr. Sari", "dr. Triana", "dr. Aisyah", "dr. Bunga", "dr. Citra", "dr. Fatmawati", "dr. Wulandari"];
@@ -66,12 +67,11 @@ function pickRandom<T>(arr: T[], rng?: () => number): T {
   return arr[Math.floor(rand() * arr.length)];
 }
 
-let agentCounter = 0;
-export function resetAgentCounter(): void { agentCounter = 0; }
+export function resetAgentCounter(): void { C().agent = 0; }
 
 export function generateAgent(role: AgentRole, rng?: () => number): HospitalAgent {
   const rand = rng ?? Math.random;
-  agentCounter++;
+  C().agent++;
   const isFemale = role === "bidan" || (["perawat", "apoteker", "nutrisionis", "psikolog", "pekerja_sosial"].includes(role) && rand() > 0.5) || rand() > 0.6;
   const gender: "male" | "female" = isFemale ? "female" : "male";
   const locale = getIdentityLocale();
@@ -104,7 +104,7 @@ export function generateAgent(role: AgentRole, rng?: () => number): HospitalAgen
     : `SKP-${String(Math.floor(rand() * 1000000)).padStart(6, "0")}`;
 
   return {
-    id: `${role.toUpperCase().slice(0, 4)}-${String(agentCounter).padStart(4, "0")}`,
+    id: `${role.toUpperCase().slice(0, 4)}-${String(C().agent).padStart(4, "0")}`,
     nama: locale.staffName ? locale.staffName(role, gender, rng) : pickRandom(namePool, rng) + " " + pickRandom(LAST_NAMES, rng),
     identity,
     role,

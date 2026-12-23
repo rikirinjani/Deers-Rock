@@ -4,6 +4,7 @@ import { EventQueue } from "./event-queue.js";
 import type { Charge } from "../patient/schema.js";
 import { appendCharge } from "./charge-generator.js";
 import { dialysisPrice } from "./price-tables.js";
+import { C } from "./world-counters.js";
 
 export interface DialysisMachine {
   id: string; name: string; type: "hd" | "hdf" | "pd";
@@ -26,8 +27,7 @@ export interface DialysisState {
   sessions: DialysisSession[];
 }
 
-let sessionCounter = 0;
-export function resetDialysisCounters(): void { sessionCounter = 0; }
+export function resetDialysisCounters(): void { C().dialysis = 0; }
 
 const DIALYSIS_DX = ["N18", "N17", "N19", "E10", "E11", "I12", "M10"];
 
@@ -76,12 +76,12 @@ export function dialysisHandler(state: HospitalState, clock: Clock, _queue: Even
     const availMachine = newMachines.find(m => m.status === "available");
     if (!availMachine) continue;
 
-    sessionCounter++;
+    C().dialysis++;
     const mi = newMachines.indexOf(availMachine);
     newMachines[mi] = { ...availMachine, status: "in_use", lastUsedTick: clock.tick };
 
     newSessions.push({
-      id: `HD-${sessionCounter}`, encounterId: enc.id, patientId: enc.patientId,
+      id: `HD-${C().dialysis}`, encounterId: enc.id, patientId: enc.patientId,
       machineId: availMachine.id,
       type: availMachine.type,
       durationMinutes: availMachine.type === "pd" ? 480 : 240,

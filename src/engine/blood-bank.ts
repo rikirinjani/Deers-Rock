@@ -2,6 +2,7 @@ import type { HospitalState } from "./state-store.js";
 import type { Clock } from "./clock.js";
 import { EventQueue } from "./event-queue.js";
 import type { BloodType, Rhesus } from "../patient/schema.js";
+import { C } from "./world-counters.js";
 
 export interface BloodUnit {
   id: string;
@@ -38,18 +39,16 @@ const RESTOCK_INTERVAL = 20;
 const EXPIRY_TICKS = 240;
 const UNITS_PER_RESTOCK = 4;
 
-let unitCounter = 0;
-let txCounter = 0;
-export function resetBloodBankCounters(): void { unitCounter = 0; txCounter = 0; }
+export function resetBloodBankCounters(): void { C().bbUnit = 0; C().bbTx = 0; }
 
 export function initBloodBank(): BloodBankState {
   const units: BloodUnit[] = [];
   for (let i = 0; i < 3; i++) {
     for (const bt of BLOOD_TYPES) {
       for (const rh of RHESUS) {
-        unitCounter++;
+        C().bbUnit++;
         units.push({
-          id: `BLD-${String(unitCounter).padStart(4, "0")}`,
+          id: `BLD-${String(C().bbUnit).padStart(4, "0")}`,
           bloodType: bt, rhesus: rh,
           status: "available",
           collectedAt: 0, expiresAt: EXPIRY_TICKS,
@@ -68,11 +67,11 @@ export function bloodBankHandler(state: HospitalState, clock: Clock, _queue: Eve
   const newUnits = [...bb.units];
 
   for (let i = 0; i < UNITS_PER_RESTOCK; i++) {
-    unitCounter++;
-    const bt = BLOOD_TYPES[unitCounter % 4]!;
-    const rh = unitCounter % 8 < 4 ? "+" : "-";
+    C().bbUnit++;
+    const bt = BLOOD_TYPES[C().bbUnit % 4]!;
+    const rh = C().bbUnit % 8 < 4 ? "+" : "-";
     newUnits.push({
-      id: `BLD-${String(unitCounter).padStart(4, "0")}`,
+      id: `BLD-${String(C().bbUnit).padStart(4, "0")}`,
       bloodType: bt as BloodType,
       rhesus: rh as Rhesus,
       status: "available",
@@ -122,9 +121,9 @@ export function issueBlood(state: HospitalState, patientId: string, encounterId:
 export function recordTransfusion(state: HospitalState, encounterId: string, patientId: string, bloodType: string, rhesus: string, unitCount: number, indication: string, clock: Clock): HospitalState {
   const bb = state._bloodBank;
   if (!bb) return state;
-  txCounter++;
+  C().bbTx++;
   const rec: TransfusionRecord = {
-    id: `TX-${String(txCounter).padStart(4, "0")}`,
+    id: `TX-${String(C().bbTx).padStart(4, "0")}`,
     encounterId, patientId, bloodType, rhesus, unitCount, indication,
     orderedAt: clock.hospitalTimeMs,
     transfusedAt: clock.hospitalTimeMs,

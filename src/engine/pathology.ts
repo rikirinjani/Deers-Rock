@@ -1,6 +1,7 @@
 import type { HospitalState } from "./state-store.js";
 import type { Clock } from "./clock.js";
 import { EventQueue } from "./event-queue.js";
+import { C } from "./world-counters.js";
 
 export type PathoTestType = "histopathology" | "frozen_section" | "cytology" | "immunohistochemistry";
 
@@ -38,8 +39,7 @@ const PATHO_DIAGNOSES: Record<string, { benign: string[]; malignant: string[] }>
   },
 };
 
-let orderCounter = 0;
-export function resetPathologyCounter(): void { orderCounter = 0; }
+export function resetPathologyCounter(): void { C().pathology = 0; }
 
 export function initPathoState(): PathoState {
   return { orders: new Map() };
@@ -66,15 +66,15 @@ export function pathologyHandler(state: HospitalState, clock: Clock, _queue: Eve
     const alreadyOrdered = Array.from(newOrders.values()).some(o => o.patientId === enc.patientId && o.status !== "completed");
 
     if (needsPatho && !alreadyOrdered && clock.rng() > 0.6 && clock.tick > 10) {
-      orderCounter++;
+      C().pathology++;
       const testTypes: PathoTestType[] = ["histopathology", "cytology", "frozen_section", "immunohistochemistry"];
-      const tt = testTypes[orderCounter % 4]!;
+      const tt = testTypes[C().pathology % 4]!;
       const specimens: Record<string, string> = {
         histopathology: "Tissue biopsy", cytology: "Fine needle aspirate",
         frozen_section: "Intraoperative specimen", immunohistochemistry: "Tissue block",
       };
-      newOrders.set(`PATHO-${orderCounter}`, {
-        id: `PATHO-${orderCounter}`, encounterId: enc.id, patientId: enc.patientId,
+      newOrders.set(`PATHO-${C().pathology}`, {
+        id: `PATHO-${C().pathology}`, encounterId: enc.id, patientId: enc.patientId,
         specimen: specimens[tt] ?? "Tissue specimen", testType: tt,
         diagnosis: patient.diagnoses.map(d => d.name).join("; "),
         status: "pending", orderedAt: clock.hospitalTimeMs, completedAt: null,

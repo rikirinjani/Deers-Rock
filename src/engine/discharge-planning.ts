@@ -8,6 +8,7 @@ import type { HospitalState } from "./state-store.js";
 import type { Clock } from "./clock.js";
 import type { EventQueue } from "./event-queue.js";
 import type { Encounter } from "../patient/schema.js";
+import { C } from "./world-counters.js";
 
 /**
  * ICD-10 codes that warrant follow-up at a Puskesmas (chronic conditions).
@@ -58,8 +59,7 @@ export interface DischargePlan {
   status: "scheduled" | "attended" | "missed" | "cancelled";
 }
 
-let counter = 0;
-export function resetDischargePlanCounter(): void { counter = 0; }
+export function resetDischargePlanCounter(): void { C().dischargePlan = 0; }
 
 /**
  * Determine if a discharge warrants rujuk balik.
@@ -98,8 +98,8 @@ export function recordDischargePlan(
   // Schedule follow-up in 7-14 days (10080-20160 ticks)
   const followUpTicks = 10080 + Math.floor(clockTick % 10080);
 
-  counter++;
-  const planId = `DP-${String(counter).padStart(4, "0")}`;
+  C().dischargePlan++;
+  const planId = `DP-${String(C().dischargePlan).padStart(4, "0")}`;
   const reason = getFollowUpReason(encounter.primaryDiagnosis ?? "UNKNOWN");
 
   plans.set(planId, {

@@ -1,6 +1,7 @@
 import type { HospitalState } from "./state-store.js";
 import type { Clock } from "./clock.js";
 import { EventQueue } from "./event-queue.js";
+import { C } from "./world-counters.js";
 
 export interface NutritionAssessment {
   id: string; encounterId: string; patientId: string;
@@ -35,10 +36,7 @@ export interface ClinicalNutritionState {
   tpnOrders: TpnOrder[];
 }
 
-let assessCounter = 0;
-let tubeCounter = 0;
-let tpnCounter = 0;
-export function resetClinicalNutritionCounters(): void { assessCounter = 0; tubeCounter = 0; tpnCounter = 0; }
+export function resetClinicalNutritionCounters(): void { C().nutAssess = 0; C().nutTube = 0; C().nutTpn = 0; }
 
 const FEEDING_FORMULAS = ["Nutrison Standard", "Nutrison Energy", "Diason", "Nepro", "Ensure Plus", "Peptamen"];
 
@@ -69,14 +67,14 @@ export function clinicalNutritionHandler(state: HospitalState, clock: Clock, _qu
     const alreadyAssessed = newAssessments.some(a => a.patientId === enc.patientId);
 
     if (needsNutrition && !alreadyAssessed && clock.rng() > 0.7 && clock.tick > 10) {
-      assessCounter++;
+      C().nutAssess++;
       const wt = 40 + Math.floor(clock.rng() * 60);
       const ht = 150 + Math.floor(clock.rng() * 30);
       const bmi = Math.round((wt / ((ht / 100) * (ht / 100))) * 10) / 10;
       const risk: "low" | "moderate" | "high" = bmi < 17 ? "high" : bmi < 20 ? "moderate" : "low";
       const recs = risk === "high" ? "High calorie high protein diet, consider NG tube" : risk === "moderate" ? "Nutrition supplementation, monitor oral intake" : "Continue regular diet, nutrition counseling";
       newAssessments.push({
-        id: `NUT-${assessCounter}`, encounterId: enc.id, patientId: enc.patientId,
+        id: `NUT-${C().nutAssess}`, encounterId: enc.id, patientId: enc.patientId,
         bmi, malnutritionRisk: risk,
         assessment: `BMI ${bmi}, ${risk} malnutrition risk. ${patient.diagnoses.map(d => d.name).join(", ")}`,
         recommendation: recs, dietitianId,
@@ -87,9 +85,9 @@ export function clinicalNutritionHandler(state: HospitalState, clock: Clock, _qu
 
   const highRisk = newAssessments.filter(a => a.malnutritionRisk === "high" && !newTubes.some(t => t.patientId === a.patientId && t.status === "active"));
   if (highRisk.length > Math.floor(newTubes.length / 2) && clock.rng() > 0.6) {
-    tubeCounter++;
+    C().nutTube++;
     newTubes.push({
-      id: `TF-${tubeCounter}`, encounterId: highRisk[0]!.encounterId,
+      id: `TF-${C().nutTube}`, encounterId: highRisk[0]!.encounterId,
       patientId: highRisk[0]!.patientId,
       formula: FEEDING_FORMULAS[Math.floor(clock.rng() * FEEDING_FORMULAS.length)]!,
       rateMlPerHr: 20 + Math.floor(clock.rng() * 60),
@@ -101,9 +99,9 @@ export function clinicalNutritionHandler(state: HospitalState, clock: Clock, _qu
   const icuEncs = Array.from(state.encounters.values()).filter(e => e.status === "active").slice(0, 2);
   for (const enc of icuEncs) {
     if (clock.rng() > 0.95 && !newTpn.some(t => t.patientId === enc.patientId && t.status !== "completed")) {
-      tpnCounter++;
+      C().nutTpn++;
       newTpn.push({
-        id: `TPN-${tpnCounter}`, encounterId: enc.id, patientId: enc.patientId,
+        id: `TPN-${C().nutTpn}`, encounterId: enc.id, patientId: enc.patientId,
         volumeMl: 1500 + Math.floor(clock.rng() * 1000),
         kcal: 1200 + Math.floor(clock.rng() * 600),
         proteinG: 50 + Math.floor(clock.rng() * 30),
