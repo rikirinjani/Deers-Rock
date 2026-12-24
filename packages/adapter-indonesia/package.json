@@ -10,7 +10,7 @@
     "lint": "tsc --noEmit"
   },
   "dependencies": {
-    "@deers-rock/core": "workspace:*"
+    "@deers-rock/core": "*"
   },
   "devDependencies": {
     "typescript": "^5.8.3",
