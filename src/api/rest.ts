@@ -33,6 +33,7 @@ import {
   STANDARD_SCENARIOS, runStandardScenario,
 } from "../timeline/engine.js";
 import { getConsumptionByDept, getConsumptionByItem, getDeptConsumption, checkReorderAlerts } from "../engine/dept-consumption.js";
+import { withCounters } from "../engine/world-counters.js";
 import { getDischargePlans, getFollowUpStats } from "../engine/discharge-planning.js";
 import { getKamarJenazahRecords } from "../engine/kamar-jenazah.js";
 import { summarizeAgentHealth } from "../agent/system.js";
@@ -637,7 +638,8 @@ export function apiRoutes(req: http.IncomingMessage, res: http.ServerResponse, w
   }
   // ADR-018: AI Medical Coder — coder profiles + accuracy stats
   if (p === "/api/coders" && req.method === "GET") {
-    const profiles = getAllCoderProfiles();
+    // Profiles live in the world's own counters, which are only current inside step().
+    const profiles = w.counters ? withCounters(w.counters, getAllCoderProfiles) : getAllCoderProfiles();
     json(res, { coders: profiles.map(c => ({ name: c.name, specialty: c.specialty, accuracy: c.accuracy, casesProcessed: c.casesProcessed })), totalCharts: w.state.medicalCharts.size, coded: Array.from(w.state.medicalCharts.values()).filter(c => c.status === "coded").length });
     return true;
   }

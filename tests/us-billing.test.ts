@@ -23,7 +23,7 @@ const ctx = (o: Partial<ClaimContext>): ClaimContext => ({
   claimId: "CLM-X", encounterId: "E", patientId: "P", payerType: "Private Insurance", tick: 5,
   totalCharges: 100_000, patientPrimaryDxCode: "J18.9",
   chartDiagnoses: [{ code: "J18.9", type: "primary" }, { code: "I10", type: "secondary" }, { code: "E11.9", type: "secondary" }],
-  chartProcedureCount: 0, billedProcedureChargeCount: 0, chartCoded: true,
+  inpatient: true, encounterDxCode: null, chartProcedureNames: [], chartProcedureCount: 0, billedProcedureChargeCount: 0, chartCoded: true,
   encounterDurationTicks: 0, existingDenialCode: null, coveredAmount: 0, ...o,
 });
 

@@ -335,3 +335,27 @@ Run: commit `a1da104` (US locale, billing, case mix, staffing with 520 agents, E
 - **Decision (owner, 2026-11-16): keep the scenario boost as a deliberate surge effect.** No change to the engine. HCUP death comparisons are made on discharges outside scenario windows (`us-baseline` output `scenarioWindows`). Step E (stay-outcomes seam) is closed on the data side; step F (`us-v1` freeze) is next.
 
 - **Step F done (2026-11-16): `us-v1` frozen**, record `docs/experiments/EXPERIMENT-FREEZE-2026-11-16-us-v1.md`, artifacts `docs/experiments/freeze-2026-11-16-us-v1/` (seeds 80-89, 28,800 ticks, commit 059214f). Case mix at stay level has drifted since the seeds 20-29 fit (septicemia 4.4 vs 8.0); noted there, not tuned.
+
+## PR 8 review: DRG mapping corrections (2026-12-24)
+
+Sources: CMS-1833-F Table 5 (`fy2026-ipps-fr-table-5.zip` from cms.gov, SHA-256 starts `14dba6b8f06ab819`) and the MS-DRG v43.0 definitions manual.
+
+- **T20 (burns):** 933/934 (extensive or full-thickness burns) replaced by 935, non-extensive burns, no split, weight 2.0600.
+- **S72 with hip replacement:** 480-482 (excludes major joint procedures) replaced by 521/522, weights 2.8702 / 2.1177.
+- **D25 without a procedure:** medical DRG 760/761 (manual, MDC 13). 742/743 stays as the surgical family, but the engine has no uterine procedure, so it is not reached today.
+- **D50, D55, D57, D64 (811/812):** split on MCC only, as in the Table 5 titles.
+- **Principal diagnosis:** the encounter's admission diagnosis. A surgical DRG needs a charted procedure that fits it.
+- **Emergency and clinic visits:** share of charges (existing `allowedRatio`) instead of a DRG. The 20 % Medicare outpatient patient share is an unsourced placeholder, and no outpatient deductible is modelled.
+- **`us-v1` freeze:** made before these corrections (commit 059214f); US claim amounts from later code are not comparable with it.
+
+## Regression gates since 2026-12-24 (Indonesian default, owner-accepted)
+
+| Check | Before | Now |
+|---|---|---|
+| E1 `runner.ts 10 1000`, CSV | `084024be6e8b9661` | `f98b38549741ea3e` |
+| E1 summary | `068b07b2238ecd55` | `27662330dc55a031` |
+| Finance golden 42/60/900 | `6f25fe37ac62a6a4` | `b8116db6af17e45e` |
+| Finance golden 7/40/1500 | `a5e2afe343457617` | `8f3fa796bbe430a7` |
+| Finance golden 123/50/2000 | `05e3e2568db1179f` | `a8454930c5f27cb5` |
+
+Two bug fixes cause the change, each checked on its own: separate random draws for emergency discharges in the same tick (all five), and "supportive" / "NIV" respiratory orders resolving to a real therapy type (the last two finance values). With both switched off, the E1 CSV and the finance hashes are the old ones. Older freeze records keep the old values: they belong to the older code.

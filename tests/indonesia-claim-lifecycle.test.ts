@@ -12,7 +12,7 @@ const base = (o: Partial<ClaimContext>): ClaimContext => ({
   claimId: "CLM-X", encounterId: "E", patientId: "P", payerType: "BPJS Kesehatan", tick: 10,
   totalCharges: 1_000_000, patientPrimaryDxCode: "A09",
   chartDiagnoses: [{ code: "A09", type: "primary" }, { code: "I10", type: "secondary" }, { code: "E11", type: "secondary" }],
-  chartProcedureCount: 0, billedProcedureChargeCount: 0, chartCoded: true,
+  inpatient: true, encounterDxCode: null, chartProcedureNames: [], chartProcedureCount: 0, billedProcedureChargeCount: 0, chartCoded: true,
   encounterDurationTicks: 1000, existingDenialCode: null, coveredAmount: 0, ...o,
 });
 const counting = (v = 0.5) => { let n = 0; const rng = () => { n++; return v; }; return { rng, count: () => n }; };

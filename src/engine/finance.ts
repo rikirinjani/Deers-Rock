@@ -130,7 +130,10 @@ export function billingHandler(state: HospitalState, clock: Clock, _queue: Event
       totalCharges: total,
       patientPrimaryDxCode: primaryDx?.code ?? null,
       chartDiagnoses: chart?.diagnoses.map(d => ({ code: d.code, type: d.type })) ?? [],
+      inpatient: enc.type === "inpatient",
+      encounterDxCode: enc.primaryDiagnosis ?? null,
       chartProcedureCount: chart?.procedures?.length ?? 0,
+      chartProcedureNames: chart?.procedures?.map(p => p.name) ?? [],
       billedProcedureChargeCount: 0,
       chartCoded: (chart?.status ?? "open") === "coded",
       encounterDurationTicks: (enc.endTime && enc.startTime) ? Math.round((enc.endTime - enc.startTime) / 60000) : 0,
@@ -194,6 +197,7 @@ export function billingHandler(state: HospitalState, clock: Clock, _queue: Event
       const procCharges = Array.from(newCharges.values()).filter(c =>
         c.encounterId === claim.encounterId &&
         (c.category === "surgery" || c.category === "dialysis" || c.category === "radiotherapy"));
+      const claimEnc = state.encounters.get(claim.encounterId);
       const outcome = lifecycle.verify({
         claimId: claim.id,
         encounterId: claim.encounterId,
@@ -203,7 +207,10 @@ export function billingHandler(state: HospitalState, clock: Clock, _queue: Event
         totalCharges: claim.totalCharges,
         patientPrimaryDxCode: null,
         chartDiagnoses: encChart?.diagnoses.map(d => ({ code: d.code, type: d.type })) ?? [],
+        inpatient: claimEnc?.type === "inpatient",
+        encounterDxCode: claimEnc?.primaryDiagnosis ?? null,
         chartProcedureCount: encChart?.procedures?.length ?? 0,
+        chartProcedureNames: encChart?.procedures?.map(p => p.name) ?? [],
         billedProcedureChargeCount: procCharges.length,
         chartCoded: encChart?.status === "coded",
         encounterDurationTicks: 0,

@@ -9,7 +9,9 @@
  *
  * The allowed amount is the MS-DRG payment (us-drg.ts) x a per-payer multiplier,
  * capped at billed charges; a diagnosis with no DRG falls back to a fraction of
- * charges.
+ * charges. Emergency and clinic visits are not DRG-paid: they use the fraction of
+ * charges with the outpatient coinsurance and no per-admission deductible (the
+ * yearly outpatient deductible is not tracked per patient, so it is left out).
  *
  * CALIBRATION PENDING: every number below is a placeholder to be replaced by
  * sourced targets in M10.5c (CMS, HCUP, MedPAC, KFF), so US output is
@@ -21,7 +23,7 @@
 import type {
   ClaimContext, ClaimDraft, DenialCode, IClaimLifecycle, VerificationOutcome,
 } from "./contracts.js";
-import { assignMsDrg, drgPayment } from "./us-drg.js";
+import { assignMsDrg, drgPayment, hasFamilyProcedure, icdCategory } from "./us-drg.js";
 import type { DrgAssignment } from "./us-drg.js";
 
 export const US_DENIALS: Record<string, DenialCode> = {
@@ -42,6 +44,8 @@ export interface USPayerTerms {
   deductible: number;
   /** Patient share of the allowed amount after the deductible. */
   coinsurance: number;
+  /** Patient share of the allowed amount for an emergency or clinic visit. */
+  outpatientCoinsurance: number;
   /** Per-claim out-of-pocket cap, USD (Infinity = none modelled). */
   oopMax: number;
   /** Denial probabilities (disjoint slices of one roll). */
@@ -55,11 +59,11 @@ export interface USPayerTerms {
 
 /** Placeholders (approximate 2024-25 public figures, unverified); see header. */
 export const US_TERMS: Record<string, USPayerTerms> = {
-  Medicare:            { allowedRatio: 0.30, drgRateMultiplier: 1.0, deductible: 1676, coinsurance: 0,    oopMax: Infinity, pPriorAuth: 0,    pMedicalNecessity: 0.03, pOutOfNetwork: 0,    pMissingDocs: 0.01, pCoding: 0.04 },
-  "Private Insurance": { allowedRatio: 0.45, drgRateMultiplier: 2.0, deductible: 1787, coinsurance: 0.20, oopMax: 9200,     pPriorAuth: 0.04, pMedicalNecessity: 0.03, pOutOfNetwork: 0.02, pMissingDocs: 0.01, pCoding: 0.04 },
-  Medicaid:            { allowedRatio: 0.22, drgRateMultiplier: 0.85, deductible: 0,    coinsurance: 0,    oopMax: Infinity, pPriorAuth: 0.03, pMedicalNecessity: 0.03, pOutOfNetwork: 0,    pMissingDocs: 0.01, pCoding: 0.04 },
-  TRICARE:             { allowedRatio: 0.30, drgRateMultiplier: 1.0, deductible: 0,    coinsurance: 0.05, oopMax: 3000,     pPriorAuth: 0,    pMedicalNecessity: 0.02, pOutOfNetwork: 0,    pMissingDocs: 0.01, pCoding: 0.04 },
-  VA:                  { allowedRatio: 0.30, drgRateMultiplier: 1.0, deductible: 0,    coinsurance: 0,    oopMax: Infinity, pPriorAuth: 0,    pMedicalNecessity: 0.02, pOutOfNetwork: 0,    pMissingDocs: 0.01, pCoding: 0.04 },
+  Medicare:            { allowedRatio: 0.30, drgRateMultiplier: 1.0, deductible: 1676, coinsurance: 0, outpatientCoinsurance: 0.20,    oopMax: Infinity, pPriorAuth: 0,    pMedicalNecessity: 0.03, pOutOfNetwork: 0,    pMissingDocs: 0.01, pCoding: 0.04 },
+  "Private Insurance": { allowedRatio: 0.45, drgRateMultiplier: 2.0, deductible: 1787, coinsurance: 0.20, outpatientCoinsurance: 0.20, oopMax: 9200,     pPriorAuth: 0.04, pMedicalNecessity: 0.03, pOutOfNetwork: 0.02, pMissingDocs: 0.01, pCoding: 0.04 },
+  Medicaid:            { allowedRatio: 0.22, drgRateMultiplier: 0.85, deductible: 0,    coinsurance: 0, outpatientCoinsurance: 0,    oopMax: Infinity, pPriorAuth: 0.03, pMedicalNecessity: 0.03, pOutOfNetwork: 0,    pMissingDocs: 0.01, pCoding: 0.04 },
+  TRICARE:             { allowedRatio: 0.30, drgRateMultiplier: 1.0, deductible: 0,    coinsurance: 0.05, outpatientCoinsurance: 0.05, oopMax: 3000,     pPriorAuth: 0,    pMedicalNecessity: 0.02, pOutOfNetwork: 0,    pMissingDocs: 0.01, pCoding: 0.04 },
+  VA:                  { allowedRatio: 0.30, drgRateMultiplier: 1.0, deductible: 0,    coinsurance: 0, outpatientCoinsurance: 0,    oopMax: Infinity, pPriorAuth: 0,    pMedicalNecessity: 0.02, pOutOfNetwork: 0,    pMissingDocs: 0.01, pCoding: 0.04 },
 };
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
@@ -77,12 +81,16 @@ export class USClaimLifecycle implements IClaimLifecycle {
 
   private terms(ctx: ClaimContext): USPayerTerms | undefined { return US_TERMS[ctx.payerType]; }
 
-  /** MS-DRG for the claim: chart diagnoses (principal first), else the problem-list primary. */
+  /**
+   * MS-DRG for the claim. Principal = the diagnosis the patient was admitted for (it also set the
+   * length of stay and death risk), else the chart primary, else the problem-list primary; every
+   * other chart diagnosis is secondary. Surgical only when a charted procedure fits the principal.
+   */
   drgFor(ctx: ClaimContext): DrgAssignment | undefined {
-    const principal = ctx.chartDiagnoses.find(d => d.type === "primary")?.code ?? ctx.patientPrimaryDxCode;
+    const principal = ctx.encounterDxCode ?? ctx.chartDiagnoses.find(d => d.type === "primary")?.code ?? ctx.patientPrimaryDxCode;
     if (!principal) return undefined;
-    const secondary = ctx.chartDiagnoses.filter(d => d.type !== "primary").map(d => d.code);
-    return assignMsDrg([principal, ...secondary], ctx.chartProcedureCount > 0);
+    const secondary = ctx.chartDiagnoses.map(d => d.code).filter(c => icdCategory(c) !== icdCategory(principal));
+    return assignMsDrg([principal, ...secondary], hasFamilyProcedure(principal, ctx.chartProcedureNames));
   }
 
   /** Insured claims need a coded chart before the clearinghouse accepts them. */
@@ -104,13 +112,13 @@ export class USClaimLifecycle implements IClaimLifecycle {
     }
     // MS-DRG payment when the principal diagnosis groups; otherwise the
     // fraction-of-charges placeholder. A payer never pays more than billed.
-    const drg = this.drgFor(ctx);
+    const drg = ctx.inpatient ? this.drgFor(ctx) : undefined;
     const allowed = drg
       ? round2(Math.min(total, drgPayment(drg) * t.drgRateMultiplier))
       : round2(total * t.allowedRatio);
     // Deductible first, then coinsurance on the remainder, capped at the OOP max.
-    const deductiblePart = Math.min(allowed, t.deductible);
-    const coinsurancePart = (allowed - deductiblePart) * t.coinsurance;
+    const deductiblePart = ctx.inpatient ? Math.min(allowed, t.deductible) : 0;
+    const coinsurancePart = (allowed - deductiblePart) * (ctx.inpatient ? t.coinsurance : t.outpatientCoinsurance);
     const patientResponsibility = round2(Math.min(deductiblePart + coinsurancePart, t.oopMax, allowed));
     return {
       billedAmount: total,

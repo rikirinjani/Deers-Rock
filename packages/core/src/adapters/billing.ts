@@ -112,8 +112,14 @@ export interface ClaimContext {
   patientPrimaryDxCode: string | null;
   /** Diagnoses on the coded chart (grouping truth source for severity). */
   chartDiagnoses: ChartDiagnosis[];
+  /** Whether the encounter was an inpatient stay (false: emergency or clinic visit). */
+  inpatient: boolean;
+  /** Diagnosis the encounter was for (reason for admission or visit), if recorded. */
+  encounterDxCode: string | null;
   /** Number of procedures documented on the chart. */
   chartProcedureCount: number;
+  /** Names of the procedures documented on the chart. */
+  chartProcedureNames: string[];
   /** Number of billed procedure-type charges (surgery, dialysis, radiotherapy). */
   billedProcedureChargeCount: number;
   chartCoded: boolean;

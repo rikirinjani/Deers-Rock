@@ -221,9 +221,19 @@ export function reportFromRecord(rec: RunRecord, cfg: MoneyConfig = {}): Scenari
   const bedDaysCost = Object.values(byClass).reduce((s, c) => s + c.costIdr, 0);
   // Open bed-days in the window; closures reduce them (closed beds carry no fixed cost).
   let closedBedDays = 0;
-  for (const c of rec.closures ?? []) {
-    const lo = Math.max(c.fromTick, warmup), hi = Math.min(c.toTick, endTick);
-    if (hi > lo) closedBedDays += (Math.min(c.beds, rec.bedsByClass[c.roomClass] ?? 0) * (hi - lo)) / MIN_PER_DAY;
+  // Every closure takes the LAST beds of its class (closedBedIds), so overlapping closures of one
+  // class shut the same beds: the number closed at a time is the largest active closure, not the sum.
+  const closures = (rec.closures ?? [])
+    .map((c) => ({ cls: c.roomClass, beds: Math.min(c.beds, rec.bedsByClass[c.roomClass] ?? 0), lo: Math.max(c.fromTick, warmup), hi: Math.min(c.toTick, endTick) }))
+    .filter((c) => c.hi > c.lo);
+  for (const cls of new Set(closures.map((c) => c.cls))) {
+    const own = closures.filter((c) => c.cls === cls);
+    const cuts = [...new Set(own.flatMap((c) => [c.lo, c.hi]))].sort((a, b) => a - b);
+    for (let i = 0; i + 1 < cuts.length; i++) {
+      const lo = cuts[i]!, hi = cuts[i + 1]!;
+      const closed = Math.max(0, ...own.filter((c) => c.lo <= lo && c.hi >= hi).map((c) => c.beds));
+      closedBedDays += (closed * (hi - lo)) / MIN_PER_DAY;
+    }
   }
   const availableBedDays = Math.max(0, allBeds * windowDays - closedBedDays);
   const fixedCost = (cfg.fixedCostPerAvailableBedDayIdr ?? 0) * availableBedDays;

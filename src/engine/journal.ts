@@ -1,3 +1,4 @@
+import type { WorldCounters } from "./world-counters.js";
 import Database from "better-sqlite3";
 import path from "node:path";
 import fs from "node:fs";
@@ -276,7 +277,7 @@ function deserializeLearning(d: { byDiagnosis?: [string, unknown][]; learnedOutc
   };
 }
 
-export function saveSnapshot(tick: number, state: HospitalState, queue?: EventQueue | SnapshotQueueEvent[], branchId?: string): void {
+export function saveSnapshot(tick: number, state: HospitalState, queue?: EventQueue | SnapshotQueueEvent[], branchId?: string, counters?: WorldCounters): void {
   if (!saveSnapStmt) return;
   const durable = isDurableQueueEnabled();
   const data: Record<string, unknown> = {
@@ -341,6 +342,16 @@ export function saveSnapshot(tick: number, state: HospitalState, queue?: EventQu
     kamarJenazah: { records: mapToArr(state._kamarJenazahState?.records ?? new Map()), counter: state._kamarJenazahState?.counter ?? 0 },
     appointments: { appointments: mapToArr(state._appointmentState?.appointments ?? new Map()), counter: state._appointmentState?.counter ?? 0 },
     deptConsumption: mapToArr((state as unknown as { _deptConsumption?: Map<string, unknown> })._deptConsumption ?? new Map()),
+  };
+  // Epic XII scenario worlds: demand queue, ledger, routing and layout (plain data; absent in default worlds).
+  if (state._demand) data.demand = state._demand;
+  if (state._layout) data.layout = state._layout;
+  // ID counters and coder profiles of the running world, so a resume continues its numbering.
+  if (counters) data.counters = counters;
+  // The profiles above only keep learning when their outcome history is there too.
+  if (state._coderLearningState) data.coderLearning = {
+    outcomes: state._coderLearningState.outcomes,
+    accuracyHistory: mapToArr(state._coderLearningState.accuracyHistory),
   };
   if (durable) {
     // ADR-004 D1: snapshot format version + ordered pending-event list.
@@ -425,6 +436,9 @@ export function loadNearestSnapshot(tick: number, branchId?: string): SnapshotIn
   delete rec.__snapshotV;
   if (Array.isArray(queued)) stashedQueueByState.set(state, queued);
   stashedVersionByState.set(state, version);
+  const counters = rec.__counters as WorldCounters | undefined;
+  delete rec.__counters;
+  if (counters) stashedCountersByState.set(state, counters);
   return { tick: row.tick, state };
 }
 
@@ -433,6 +447,12 @@ export function loadNearestSnapshot(tick: number, branchId?: string): SnapshotIn
 // enumeration/spread/JSON — only an explicit accessor can retrieve it.
 const stashedQueueByState = new WeakMap<object, SnapshotQueueEvent[]>();
 const stashedVersionByState = new WeakMap<object, unknown>();
+const stashedCountersByState = new WeakMap<object, WorldCounters>();
+
+/** ID counters saved with the snapshot a state was loaded from (undefined for older snapshots). */
+export function getStashedCounters(state: HospitalState): WorldCounters | undefined {
+  return stashedCountersByState.get(state);
+}
 
 /**
  * Retrieve the stashed durable-queue payload for a state object returned by
@@ -525,6 +545,9 @@ function deserializeState(json: string): HospitalState {
     _supplyChainPressure: d.supplyChainPressure ?? 0,
     _activeMacroDisaster: d.activeMacroDisaster ?? undefined,
     _rngSeed: d.rngSeed ?? 0,
+    _coderLearningState: { outcomes: d.coderLearning?.outcomes ?? [], accuracyHistory: new Map(d.coderLearning?.accuracyHistory ?? []) },
+    ...(d.demand ? { _demand: d.demand } : {}),
+    ...(d.layout ? { _layout: d.layout } : {}),
   } as HospitalState & { __durableQueue: SnapshotQueueEvent[]; __snapshotV: unknown };
   // ADR-004 D1: carry the ordered pending-event list + format version on the
   // deserialized state for the resume path (resumeWorld consumes and strips
@@ -533,6 +556,7 @@ function deserializeState(json: string): HospitalState {
   // read-only snapshot loads (API/export) stay quiet.
   (state as { __durableQueue: SnapshotQueueEvent[] }).__durableQueue = extractStoredQueue(d);
   (state as { __snapshotV: unknown }).__snapshotV = (d as { v?: unknown }).v;
+  if (d.counters) (state as unknown as { __counters: unknown }).__counters = d.counters;
   return state;
 }
 

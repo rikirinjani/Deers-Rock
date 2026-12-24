@@ -36,7 +36,7 @@ import { centralSupplyHandler } from "./central-supply.js";
 import { medicalRecordsHandler } from "./medical-records.js";
 import { specialtyHandler } from "./specialty.js";
 import { edCashierHandler, inpatientCashierHandler, outpatientCashierHandler, billingHandler } from "./finance.js";
-import { initJournal, journalAppend, saveSnapshot, journalPurge, journalExportAndPurge, journalBeginTransaction, journalCommitTransaction, getStashedSnapshotQueue, type SnapshotQueueEvent } from "./journal.js";
+import { initJournal, journalAppend, saveSnapshot, journalPurge, journalExportAndPurge, journalBeginTransaction, journalCommitTransaction, getStashedSnapshotQueue, getStashedCounters, type SnapshotQueueEvent } from "./journal.js";
 import { isDurableQueueEnabled } from "./config.js";
 import { scenarioHandler } from "./scenario.js";
 import { agentHandler, initAgentState } from "../agent/system.js";
@@ -50,7 +50,7 @@ import { appointmentHandler, initAppointmentState } from "./appointment-scheduli
 import { aiCoderHandler } from "./ai-coder.js";
 import { generateAgentPool } from "../agent/generator.js";
 import { REFERRAL_FACILITIES } from "../identity/data.js";
-import { createWorldCounters, withCounters, syncDefaultCounters, type WorldCounters } from "./world-counters.js";
+import { C, cloneCounters, countersFromState, createWorldCounters, withCounters, syncDefaultCounters, type WorldCounters } from "./world-counters.js";
 import { resetJournalPurgeTick, resetJournalExportTick } from "./journal.js";
 import { initDemand, type DemandConfig } from "./scenario-demand.js";
 import { takeSnapshot as takeOutcomeSnapshot } from "./outcome-snapshot.js";
@@ -284,9 +284,9 @@ function logStateDiff(snap: ReturnType<typeof snapshotState>, state: HospitalSta
 }
 
 export function step(world: World): World {
-  // A World rebuilt without counters (e.g. by an external adapter) gets a fresh set,
-  // stored on the returned world so later steps continue from it.
-  const counters = world.counters ?? createWorldCounters();
+  // A World rebuilt without counters (e.g. by an external adapter) continues after the IDs in its state;
+  // the set is stored on the returned world so later steps continue from it.
+  const counters = world.counters ?? countersFromState(world.state);
   const next = withCounters(counters, () => stepInner(world));
   return next.counters === counters ? next : { ...next, counters };
 }
@@ -303,11 +303,19 @@ function stepInner(world: World): World {
   // ADR-008 sub-streams: every handler below draws from its own rng stream.
   state = dischargeScheduledPatients(state, withSubStream(newClock, "evt:discharge"), scheduledDischarges);
 
+  // edDischargeHandler settles one patient per event, so same-tick events each need their own draw.
+  // The first keeps the plain stream name. The other result handlers settle all open orders at once.
+  let edDischarges = 0;
   for (const evt of dueEvents) {
     switch (evt.type) {
       case "lab_result": state = labResultHandler(state, withSubStream(newClock, "evt:lab_result"), world.queue); break;
       case "rad_result": state = radResultHandler(state, withSubStream(newClock, "evt:rad_result"), world.queue); break;
-      case "ed_discharge": state = edDischargeHandler(state, withSubStream(newClock, "evt:ed_discharge"), world.queue); break;
+      case "ed_discharge": {
+        const stream = edDischarges === 0 ? "evt:ed_discharge" : `evt:ed_discharge#${edDischarges}`;
+        edDischarges++;
+        state = edDischargeHandler(state, withSubStream(newClock, stream), world.queue);
+        break;
+      }
       case "surgery_done": state = surgeryResultHandler(state, withSubStream(newClock, "evt:surgery_done"), world.queue); break;
       // Phase E: macro→micro coupling — consume events from Kronos adapter
       case "admission_surge": {
@@ -354,8 +362,8 @@ function stepInner(world: World): World {
     if (newClock.tick > 0 && newClock.tick % 100 === 0) {
       // ADR-004 D1 flag plumbing: thread the live queue through so the
       // snapshot can persist pending events. saveSnapshot itself gates on
-      // DR_DURABLE_QUEUE, so OFF-mode bytes are unchanged.
-      saveSnapshot(newClock.tick, state, world.queue); // branchId=null for main universe
+      // DR_DURABLE_QUEUE. The world's ID counters are always saved.
+      saveSnapshot(newClock.tick, state, world.queue, undefined, C()); // branchId=null for main universe
     }
     journalCommitTransaction();
     if (newClock.tick > 0 && newClock.tick % 500 === 0) {
@@ -476,6 +484,7 @@ export function resumeWorld(state: HospitalState, startTick: number, journalPath
   clock.tick = startTick;
   clock.hospitalTimeMs = startTick * 1000 * 60;
   clock.running = false;
+  const storedCounters = getStashedCounters(state);
   // ADR-004 D1: rebuild the EventQueue in stored order on the resume path.
   // The ordered pending-event list travels on transient props attached by
   // deserializeState (stripped here so HospitalState shape is unchanged).
@@ -525,7 +534,7 @@ export function resumeWorld(state: HospitalState, startTick: number, journalPath
     queue,
     journalPath,
     handlers: buildHandlers(),
-    // Counters are not persisted by snapshots; a resumed world starts fresh.
-    counters: createWorldCounters(),
+    // Saved counters when the snapshot has them, else continue after the highest stored IDs.
+    counters: storedCounters ? cloneCounters(storedCounters) : countersFromState(state),
   };
 }

@@ -23,7 +23,7 @@ const ctx = (o: Partial<ClaimContext>): ClaimContext => ({
   claimId: "CLM-D", encounterId: "E", patientId: "P", payerType: "Medicare", tick: 5,
   totalCharges: 500_000, patientPrimaryDxCode: "I50",
   chartDiagnoses: [{ code: "I50", type: "primary" }],
-  chartProcedureCount: 0, billedProcedureChargeCount: 0, chartCoded: true,
+  inpatient: true, encounterDxCode: null, chartProcedureNames: [], chartProcedureCount: 0, billedProcedureChargeCount: 0, chartCoded: true,
   encounterDurationTicks: 0, existingDenialCode: null, coveredAmount: 0, ...o,
 });
 
@@ -120,7 +120,7 @@ describe("US claims pay by MS-DRG", () => {
     expect(sick.coveredAmount).toBeGreaterThan(base.coveredAmount);
     const k80 = (n: number) => L.buildClaim(ctx({
       payerType: "Medicaid", totalCharges: 1_000_000, patientPrimaryDxCode: "K80",
-      chartDiagnoses: [{ code: "K80", type: "primary" }], chartProcedureCount: n,
+      chartDiagnoses: [{ code: "K80", type: "primary" }], chartProcedureCount: n, chartProcedureNames: n > 0 ? ["Laparoscopic Cholecystectomy"] : [],
     })).coveredAmount;
     expect(k80(1)).toBeGreaterThan(k80(0));
   });

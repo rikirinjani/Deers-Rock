@@ -163,8 +163,11 @@ export function appointmentHandler(state: HospitalState, clock: Clock, _queue: E
       newAppts.set(id, { ...appt, status: "no_show" });
       continue;
     }
+    // outpatientHandler builds the same id for a walk-in or referral arrival of this patient on this tick.
+    let encId = `POLI-${currentTick}-${patient.id}`;
+    for (let n = 2; encounters.has(encId); n++) encId = `POLI-${currentTick}-${patient.id}-${n}`;
     const enc: Encounter = {
-      id: `POLI-${currentTick}-${patient.id}`,
+      id: encId,
       patientId: patient.id,
       type: "outpatient",
       startTime: clock.hospitalTimeMs,

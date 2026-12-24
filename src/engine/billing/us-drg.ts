@@ -66,9 +66,8 @@ const FAMILIES: Family[] = [
   med(840, "3", [3.2349, 1.6314, 1.0104], "Lymphoma and non-acute leukemia", ["C85"]),
   med(834, "3", [5.4899, 2.0858, 1.2195], "Acute leukemia", ["C91"]),
   // Blood
-  med(811, "2c", [1.4043, 0.9182], "Red blood cell disorders", ["D50", "D55", "D57", "D64"]),
+  med(811, "2m", [1.4043, 0.9182], "Red blood cell disorders", ["D50", "D55", "D57", "D64"]),
   med(813, "1", [1.5253], "Coagulation disorders", ["D69"]),
-  med(742, "2c", [1.8348, 1.2407], "Uterine and adnexa procedures for non-malignancy", ["D25"]),
   // Endocrine
   med(637, "3", [1.4367, 0.8962, 0.6212], "Diabetes", ["E10", "E11"]),
   med(643, "3", [1.6461, 1.0250, 0.7683], "Endocrine disorders", ["E03", "E04", "E05", "E20", "E21", "E24", "E27"]),
@@ -122,7 +121,7 @@ const FAMILIES: Family[] = [
   med(562, "2m", [1.4248, 0.8955], "Fracture, sprain, strain and dislocation except femur, hip, pelvis", ["S62"]),
   med(88, "3", [1.3518, 1.0986, 0.8232], "Concussion", ["S06"]),
   med(604, "2m", [1.4721, 0.9160], "Trauma to the skin, subcutaneous tissue and breast", ["T14"]),
-  med(933, "2m", [3.8942, 2.2106], "Nonextensive burns", ["T20"]),
+  med(935, "1", [2.0600], "Non-extensive burns", ["T20"]),
   med(917, "2m", [1.5684, 0.8571], "Poisoning and toxic effects of drugs", ["T63", "T39", "T40"]),
   med(896, "2m", [1.7451, 0.8828], "Alcohol, drug abuse or dependence", ["F10", "F11"]),
   med(432, "3", [1.9682, 1.0562, 0.7125], "Cirrhosis and alcoholic hepatitis", ["K70"]),
@@ -132,7 +131,7 @@ const FAMILIES: Family[] = [
   med(693, "2m", [1.3445, 0.7817], "Urinary stones and obstruction", ["N13", "N20"]),
   med(725, "2m", [1.1702, 0.7220], "Benign prostatic hypertrophy", ["N40"]),
   med(729, "2c", [1.0587, 0.6720], "Other male reproductive system diagnoses", ["N41"]),
-  med(760, "2c", [1.0075, 0.5705], "Menstrual and other female reproductive disorders", ["N76"]),
+  med(760, "2c", [1.0075, 0.5705], "Menstrual and other female reproductive disorders", ["N76", "D25"]), // D25: v43.0 manual, MDC 13 principal diagnosis list
   med(698, "3", [1.6544, 1.0150, 0.6899], "Other kidney and urinary tract diagnoses", ["R31"]),
   // Pregnancy and newborn
   med(831, "3", [1.2025, 0.7216, 0.5229], "Other antepartum diagnoses", ["O14", "O15", "O20"]),
@@ -157,12 +156,32 @@ const FAMILIES: Family[] = [
   surg(397, "3", [2.3949, 1.5136, 1.1447], "Appendix procedures", ["K35"]),
   surg(417, "3", [2.3864, 1.6916, 1.3658], "Laparoscopic cholecystectomy w/o CDE", ["K80"]),
   surg(469, "2m", [3.0332, 1.9289], "Major joint replacement or reattachment of lower extremity", ["M17"]),
-  surg(480, "3", [2.9123, 2.0945, 1.6310], "Hip and femur procedures except major joint", ["S72"]),
+  surg(521, "2m", [2.8702, 2.1177], "Hip replacement with principal diagnosis of hip fracture", ["S72"]),
   surg(582, "2c", [1.9266, 1.7244], "Mastectomy for malignancy", ["C50"]),
+  surg(742, "2c", [1.8348, 1.2407], "Uterine and adnexa procedures for non-malignancy", ["D25"]),
   surg(713, "2c", [1.5034, 1.0574], "Transurethral prostatectomy", ["N40"]),
   surg(25, "3", [4.5467, 3.1092, 2.5229], "Craniotomy and endovascular intracranial procedures", ["S06"]),
   surg(321, "2m", [2.7208, 1.7630], "Percutaneous cardiovascular procedures with intraluminal device", ["I21"]),
 ];
+
+/**
+ * Engine procedures (names in surgery.ts) that belong to a surgical family. A principal diagnosis that
+ * is absent here has a surgical family but no engine procedure for it, so its claims stay medical.
+ * Names, not codes: the hip fracture protocol orders its arthroplasty under another procedure's code.
+ */
+const FAMILY_PROCEDURES: Readonly<Record<string, readonly string[]>> = {
+  K35: ["Laparoscopic Appendectomy"],
+  K80: ["Laparoscopic Cholecystectomy"],
+  M17: ["Total Knee Arthroplasty"],
+  S72: ["Total Hip Arthroplasty"],
+  C50: ["Breast Mass Excision"],
+};
+
+/** Does the chart carry a procedure that belongs to the principal diagnosis's surgical family? */
+export function hasFamilyProcedure(principalCode: string, procedureNames: readonly string[]): boolean {
+  const own = FAMILY_PROCEDURES[icdCategory(principalCode)];
+  return own !== undefined && procedureNames.some(n => own.includes(n));
+}
 
 const MEDICAL = new Map<string, Family>();
 const SURGICAL = new Map<string, Family>();

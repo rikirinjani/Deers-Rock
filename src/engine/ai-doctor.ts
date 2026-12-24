@@ -1,3 +1,4 @@
+import { THERAPIES } from "./respiratory.js";
 import type { HospitalState, CaseRecord } from "./state-store.js";
 import type { Clock } from "./clock.js";
 import { EventQueue } from "./event-queue.js";
@@ -59,6 +60,22 @@ export function resolveOrderableMed(label: string, detail?: string): { med: { co
  * replaces the drug when the patient is allergic to it (only actions that declare
  * one, i.e. US order sets), else the action's own drug.
  */
+/**
+ * Therapy type of a respiratory protocol action. `detail` is the type itself in most protocols
+ * but a clinical note in some ("supportive", "NIV"), so anything else is read from the label.
+ * Bilevel non-invasive ventilation is modelled as CPAP (as respiratory.ts does for BiPAP).
+ */
+export function respiratoryTherapyType(action: { label: string; detail?: string }): RespiratoryOrder["therapyType"] {
+  const exact = THERAPIES.find(t => t.type === action.detail);
+  if (exact) return exact.type;
+  const text = `${action.label} ${action.detail ?? ""}`.toLowerCase();
+  if (/non-invasive|\bniv\b|cpap|bipap/.test(text)) return "CPAP";
+  if (text.includes("ventilat")) return "ventilator";
+  if (text.includes("nebuli")) return "nebulizer";
+  if (text.includes("physiotherapy")) return "chest-PT";
+  return "oxygen";
+}
+
 export function resolveActionMed(action: { label: string; detail?: string; ifAllergic?: { label: string; detail?: string } }, allergies: string[]): ReturnType<typeof resolveOrderableMed> {
   const resolved = resolveOrderableMed(action.label, action.detail);
   const alt = action.ifAllergic;
@@ -305,7 +322,7 @@ export function aiDoctorHandler(state: HospitalState, clock: Clock, queue: Event
         }
         case "respiratory": {
           if (!existingOrderKeys.has(`physician:${ca.action.label}`)) {
-            const therapyType = ca.action.detail as RespiratoryOrder["therapyType"] ?? "oxygen";
+            const therapyType = respiratoryTherapyType(ca.action);
             const order: RespiratoryOrder = {
               id: `${keyPrefix}-RT`,
               encounterId: enc.id, patientId: enc.patientId,

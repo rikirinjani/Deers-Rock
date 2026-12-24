@@ -72,7 +72,8 @@ export function surgeryResultHandler(state: HospitalState, clock: Clock, _queue:
       if (chart) {
         const icd9Code = PROCEDURES.find(p => p.code === order.procedureCode)?.icd9Code ?? order.procedureCode;
         const proc = { code: icd9Code, name: order.procedureName, date: clock.hospitalTimeMs };
-        if (!chart.procedures.find(p => p.code === proc.code)) {
+        // By code and name: the hip fracture protocol orders its arthroplasty under another procedure's code.
+        if (!chart.procedures.find(p => p.code === proc.code && p.name === proc.name)) {
           newCharts.set(chart.id, { ...chart, procedures: [...chart.procedures, proc] });
         }
       }

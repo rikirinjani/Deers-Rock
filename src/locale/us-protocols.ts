@@ -46,7 +46,7 @@ export const US_PROTOCOL_OVERRIDES: Readonly<Record<string, readonly ClinicalAct
     { type: "medication", label: "Atorvastatin 20mg", priority: 8, detail: "High-intensity statin" },
     { type: "medication", label: "Nitroglycerin 0.5mg", priority: 7, detail: "Ongoing ischaemic pain" },
     { type: "lab", label: "Complete Blood Count", priority: 8, detail: "CBC" },
-    { type: "consult", label: "Jantung", priority: 10, detail: "cardiology (catheterization)" },
+    { type: "consult", label: "Jantung", priority: 10, detail: "cardiology" }, // catheterization
   ],
   // Stroke: imaging first; thrombolysis is eligibility-dependent so it is not auto-ordered
   I63: [
@@ -54,7 +54,7 @@ export const US_PROTOCOL_OVERRIDES: Readonly<Record<string, readonly ClinicalAct
     { type: "lab", label: "Basic Metabolic Panel", priority: 9, detail: "BMP (glucose)" },
     { type: "medication", label: "Aspirin 80mg", priority: 8, detail: "Antiplatelet", ifAllergic: { label: "Clopidogrel 75mg", detail: "P2Y12 inhibitor for aspirin allergy" } },
     { type: "medication", label: "Atorvastatin 20mg", priority: 7, detail: "High-intensity statin" },
-    { type: "consult", label: "Saraf", priority: 10, detail: "neurology (stroke team)" },
+    { type: "consult", label: "Saraf", priority: 10, detail: "neurology" }, // stroke team
     { type: "consult", label: "Rehabilitasi Medik", priority: 6, detail: "rehab_medik" },
   ],
   // Community-acquired pneumonia, inpatient: beta-lactam plus macrolide
@@ -94,7 +94,7 @@ export const US_PROTOCOL_OVERRIDES: Readonly<Record<string, readonly ClinicalAct
   ],
   // COPD exacerbation: bronchodilators, systemic steroid
   J44: [
-    { type: "respiratory", label: "Oxygen therapy", priority: 9, detail: "oxygen (titrate to SpO2 88-92 %)" },
+    { type: "respiratory", label: "Oxygen therapy", priority: 9, detail: "oxygen" }, // titrate to SpO2 88-92 %
     { type: "respiratory", label: "Nebulizer therapy", priority: 8, detail: "nebulizer" },
     { type: "medication", label: "Salbutamol Inhaler", priority: 9, detail: "Short-acting beta-agonist" },
     { type: "medication", label: "Ipratropium bromide neb", priority: 8, detail: "Short-acting anticholinergic" },
