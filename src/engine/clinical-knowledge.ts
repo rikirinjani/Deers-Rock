@@ -1,11 +1,14 @@
 import type { SpecialtyType } from "./specialty.js";
 import type { Vitals } from "../patient/schema.js";
+import { getProtocolSet } from "../locale/registry.js";
 
 export interface ClinicalAction {
   type: "lab" | "imaging" | "medication" | "consult" | "respiratory" | "diet" | "surgery" | "discharge";
   label: string;
   priority: number;
   detail?: string;
+  /** Medication only: order this instead when the patient is allergic to the drug (US order sets). */
+  ifAllergic?: { label: string; detail?: string };
 }
 
 export interface IcdProtocol {
@@ -1164,6 +1167,46 @@ export const ICD_PROTOCOLS: IcdProtocol[] = [
       { type: "medication", label: "Calcitriol 0.25mcg", priority: 9, detail: "Vitamin D activation" },
       { type: "consult", label: "Endokrinologi", priority: 8, detail: "endocrinology" },
     ] },
+  // ── US-central categories (Epic X M10.5b slice 4): reached only through the US case mix ──
+  { code: "T40", name: "Opioid overdose", specialty: "emergency",
+    actions: [
+      { type: "medication", label: "Naloxone 0.4mg", priority: 10, detail: "Antidote" },
+      { type: "respiratory", label: "Oxygen therapy", priority: 10, detail: "oxygen" },
+      { type: "lab", label: "Basic Metabolic Panel", priority: 8, detail: "BMP" },
+      { type: "lab", label: "Complete Blood Count", priority: 7, detail: "CBC" },
+      { type: "consult", label: "Jiwa", priority: 8, detail: "addiction" },
+    ] },
+  { code: "F10", name: "Alcohol use disorder", specialty: "psychiatry",
+    actions: [
+      { type: "medication", label: "Diazepam 5mg", priority: 10, detail: "Withdrawal (benzodiazepine)" },
+      { type: "medication", label: "Thiamine 100mg", priority: 9, detail: "Wernicke prophylaxis" },
+      { type: "medication", label: "Folic acid 1mg", priority: 7, detail: "Supplement" },
+      { type: "lab", label: "Basic Metabolic Panel", priority: 9, detail: "BMP" },
+      { type: "lab", label: "Liver Function Test", priority: 8, detail: "LFT" },
+      { type: "consult", label: "Jiwa", priority: 8, detail: "addiction" },
+    ] },
+  { code: "F11", name: "Opioid use disorder", specialty: "psychiatry",
+    actions: [
+      { type: "medication", label: "Buprenorphine 2mg", priority: 9, detail: "Medication for opioid use disorder" },
+      { type: "medication", label: "Naloxone 0.4mg", priority: 7, detail: "Overdose rescue" },
+      { type: "lab", label: "Complete Blood Count", priority: 6, detail: "CBC" },
+      { type: "consult", label: "Jiwa", priority: 9, detail: "addiction" },
+    ] },
+  { code: "E66", name: "Obesity", specialty: "internal_medicine",
+    actions: [
+      { type: "lab", label: "Hemoglobin A1C", priority: 8, detail: "HbA1c" },
+      { type: "lab", label: "Basic Metabolic Panel", priority: 7, detail: "BMP" },
+      { type: "diet", label: "Weight-management diet", priority: 6, detail: "weight_management" },
+      { type: "consult", label: "Gizi Klinik", priority: 7, detail: "nutrition" },
+    ] },
+  { code: "K70", name: "Alcoholic liver disease", specialty: "internal_medicine",
+    actions: [
+      { type: "lab", label: "Liver Function Test", priority: 10, detail: "LFT" },
+      { type: "lab", label: "Prothrombin Time / INR", priority: 9, detail: "coagulation" },
+      { type: "medication", label: "Thiamine 100mg", priority: 8, detail: "Nutritional support" },
+      { type: "medication", label: "Folic acid 1mg", priority: 7, detail: "Supplement" },
+      { type: "consult", label: "Penyakit Dalam", priority: 9, detail: "hepatology" },
+    ] },
 ];
 
 export const VITALS_RULES: VitalsRule[] = [
@@ -1207,6 +1250,8 @@ export function mapIcdToSpecialty(code: string): SpecialtyType {
 }
 
 export function mapIcdToActions(code: string): ClinicalAction[] {
+  const over = getProtocolSet().overrides(code);
+  if (over) return over as ClinicalAction[];
   const p = ICD_PROTOCOLS.find(p => p.code === code);
   return p?.actions ?? [];
 }
@@ -1309,17 +1354,30 @@ export const ESCALATION_TRIGGERS: EscalationTrigger[] = [
   { condition: "GCS decline + neuro diagnosis", reason: "Neurological deterioration — urgent imaging", escalationAction: { type: "imaging", label: "CT Head without contrast", priority: 10, detail: "CT" } },
 ];
 
-export function assessMortalityRisk(age: number, vitals: Vitals, diagnoses: { code: string }[]): { score: number; risk: "low" | "moderate" | "high"; factors: string[] } {
+/**
+ * Vitals terms of the risk score that were sustained during a stay
+ * (clinical-vitals.ts sustainedFlags). When supplied, they REPLACE the
+ * instantaneous vitals terms (P-002 D1).
+ */
+export interface SustainedVitals { spo2Low: boolean; sbpLow: boolean; hrHigh: boolean; hrLow: boolean; tempHigh: boolean; rrHigh: boolean }
+
+export function assessMortalityRisk(age: number, vitals: Vitals, diagnoses: { code: string }[], sustained?: SustainedVitals): { score: number; risk: "low" | "moderate" | "high"; factors: string[] } {
   let score = 0;
   const factors: string[] = [];
   if (age > 75) { score += 2; factors.push("Age > 75"); }
   else if (age > 60) { score += 1; factors.push("Age > 60"); }
-  if (vitals.oxygenSaturation < 90) { score += 2; factors.push("SpO2 < 90%"); }
-  if (vitals.bloodPressureSystolic < 90) { score += 2; factors.push("SBP < 90 mmHg"); }
-  if (vitals.heartRate > 120 || vitals.heartRate < 50) { score += 1; factors.push("HR abnormal"); }
-  if (vitals.temperature > 39) { score += 1; factors.push("Fever > 39°C"); }
-  if (vitals.respiratoryRate > 24) { score += 1; factors.push("RR > 24"); }
-  const criticalDx = ["I21", "I50", "R57", "A41", "I63", "J84", "A91"].some(c => diagnoses.some(d => d.code === c));
+  const spo2Low = sustained ? sustained.spo2Low : vitals.oxygenSaturation < 90;
+  const sbpLow = sustained ? sustained.sbpLow : vitals.bloodPressureSystolic < 90;
+  const hrAbn = sustained ? sustained.hrHigh || sustained.hrLow : vitals.heartRate > 120 || vitals.heartRate < 50;
+  const fever = sustained ? sustained.tempHigh : vitals.temperature > 39;
+  const rrHigh = sustained ? sustained.rrHigh : vitals.respiratoryRate > 24;
+  if (spo2Low) { score += 2; factors.push("SpO2 < 90%"); }
+  if (sbpLow) { score += 2; factors.push("SBP < 90 mmHg"); }
+  if (hrAbn) { score += 1; factors.push("HR abnormal"); }
+  if (fever) { score += 1; factors.push("Fever > 39°C"); }
+  if (rrHigh) { score += 1; factors.push("RR > 24"); }
+  // A91 (dengue) is NOT listed: most dengue is non-severe (2.3% DHF III-IV, INA-RESPOND 2019); severity shows through the vitals terms.
+  const criticalDx = ["I21", "I50", "R57", "A41", "I63", "J84"].some(c => diagnoses.some(d => d.code === c));
   if (criticalDx) { score += 2; factors.push("Critical diagnosis"); }
   const multiMorbidity = diagnoses.length >= 3;
   if (multiMorbidity) { score += 1; factors.push("≥ 3 comorbidities"); }

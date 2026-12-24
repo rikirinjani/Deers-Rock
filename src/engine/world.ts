@@ -1,6 +1,6 @@
-import { createClock, tick, cloneClockWithRng, createRng, type Clock } from "./clock.js";
+import { createClock, tick, cloneClockWithRng, createRng, withSubStream, type Clock } from "./clock.js";
 import { EventQueue } from "./event-queue.js";
-import { createState, type HospitalState } from "./state-store.js";
+import { createState, type HospitalState, type HospitalLayout } from "./state-store.js";
 import { admissionHandler, dischargeScheduledPatients, newPatientHandler, vitalsUpdateHandler } from "./markov.js";
 import { cleanupHandler } from "./cleanup.js";
 import { outcomeHandler } from "./outcome-tracker.js";
@@ -36,7 +36,7 @@ import { centralSupplyHandler } from "./central-supply.js";
 import { medicalRecordsHandler } from "./medical-records.js";
 import { specialtyHandler } from "./specialty.js";
 import { edCashierHandler, inpatientCashierHandler, outpatientCashierHandler, billingHandler } from "./finance.js";
-import { initJournal, journalAppend, saveSnapshot, journalPurge, journalExportAndPurge, journalBeginTransaction, journalCommitTransaction, getStashedSnapshotQueue, type SnapshotQueueEvent } from "./journal.js";
+import { initJournal, journalAppend, saveSnapshot, journalPurge, journalExportAndPurge, journalBeginTransaction, journalCommitTransaction, getStashedSnapshotQueue, getStashedCounters, type SnapshotQueueEvent } from "./journal.js";
 import { isDurableQueueEnabled } from "./config.js";
 import { scenarioHandler } from "./scenario.js";
 import { agentHandler, initAgentState } from "../agent/system.js";
@@ -48,23 +48,11 @@ import { sickLeaveHandler, initSickLeaveState } from "../agent/system.js";
 import { kamarJenazahHandler, initKamarJenazahState } from "./kamar-jenazah.js";
 import { appointmentHandler, initAppointmentState } from "./appointment-scheduling.js";
 import { aiCoderHandler } from "./ai-coder.js";
-import { generateAgentPool, resetAgentCounter } from "../agent/generator.js";
+import { generateAgentPool } from "../agent/generator.js";
 import { REFERRAL_FACILITIES } from "../identity/data.js";
-import { resetPatientCounter } from "../patient/generator.js";
-import { resetNikCounter } from "../identity/generator.js";
-import { resetChargeCounter } from "./charge-generator.js";
-import { resetCssdCounters } from "./cssd.js";
-import { resetDialysisCounters } from "./dialysis.js";
-import { resetScenarioCounter } from "./scenario.js";
-import { resetBloodBankCounters } from "./blood-bank.js";
-import { resetClinicalNutritionCounters } from "./clinical-nutrition.js";
-import { resetIpcCounter } from "./ipc.js";
-import { resetMicrobiologyCounter } from "./microbiology.js";
-import { resetPathologyCounter } from "./pathology.js";
-import { resetMmConferenceCounter } from "./mm-conference.js";
-import { resetRadiotherapyCounters } from "./radiotherapy.js";
-import { resetBiomedCounter } from "./biomedical-engineering.js";
+import { C, cloneCounters, countersFromState, createWorldCounters, withCounters, syncDefaultCounters, type WorldCounters } from "./world-counters.js";
 import { resetJournalPurgeTick, resetJournalExportTick } from "./journal.js";
+import { initDemand, type DemandConfig } from "./scenario-demand.js";
 import { takeSnapshot as takeOutcomeSnapshot } from "./outcome-snapshot.js";
 
 export interface World {
@@ -73,15 +61,20 @@ export interface World {
   queue: EventQueue;
   handlers: ((state: HospitalState, clock: Clock, queue: EventQueue) => HospitalState)[];
   journalPath: string | null;
+  /** Per-world ID/content counters (not part of HospitalState). */
+  counters?: WorldCounters;
 }
 
-export function createWorld(patientCount: number = 100, journalPath?: string, seed?: number): World {
-  // Phase B: reset all module-global ID counters for same-process determinism
-  resetPatientCounter(); resetNikCounter(); resetAgentCounter();
-  resetChargeCounter(); resetCssdCounters(); resetDialysisCounters();
-  resetScenarioCounter(); resetBloodBankCounters(); resetClinicalNutritionCounters();
-  resetIpcCounter(); resetMicrobiologyCounter(); resetPathologyCounter();
-  resetMmConferenceCounter(); resetRadiotherapyCounters(); resetBiomedCounter();
+export function createWorld(patientCount: number = 100, journalPath?: string, seed?: number, layout?: HospitalLayout, demand?: DemandConfig): World {
+  const counters = createWorldCounters();
+  const world = withCounters(counters, () => createWorldInner(patientCount, journalPath, seed, counters, layout, demand));
+  syncDefaultCounters(counters);
+  return world;
+}
+
+function createWorldInner(patientCount: number, journalPath: string | undefined, seed: number | undefined, counters: WorldCounters, layout?: HospitalLayout, demand?: DemandConfig): World {
+  // Per-world counters replace the old module-global reset list. The journal
+  // is still one process-wide file, so its tick markers stay global.
   resetJournalPurgeTick(); resetJournalExportTick();
 
   const worldRng = seed !== undefined ? createRng(seed).next : undefined;
@@ -89,7 +82,9 @@ export function createWorld(patientCount: number = 100, journalPath?: string, se
   const patients = effectiveRng ? generatePatientPool(patientCount, effectiveRng) : generatePatientPool(patientCount);
   const jp = journalPath ?? null;
 
-  const state = createState(patients, {}, effectiveRng);
+  const state = createState(patients, {}, effectiveRng, layout);
+  // Epic XII 12.1: scenario demand stream and queue (absent = default admission path, unchanged)
+  if (demand) state._demand = initDemand(demand);
   const totalBeds = state.beds.size;
 
   const initialAgentState = initAgentState();
@@ -126,6 +121,7 @@ export function createWorld(patientCount: number = 100, journalPath?: string, se
     queue: new EventQueue(),
     journalPath: jp,
     handlers: buildHandlers(),
+    counters,
   };
 }
 
@@ -288,6 +284,14 @@ function logStateDiff(snap: ReturnType<typeof snapshotState>, state: HospitalSta
 }
 
 export function step(world: World): World {
+  // A World rebuilt without counters (e.g. by an external adapter) continues after the IDs in its state;
+  // the set is stored on the returned world so later steps continue from it.
+  const counters = world.counters ?? countersFromState(world.state);
+  const next = withCounters(counters, () => stepInner(world));
+  return next.counters === counters ? next : { ...next, counters };
+}
+
+function stepInner(world: World): World {
   const newClock = tick(world.clock);
   const dueEvents = world.queue.dueEvents(newClock.tick);
   let state = world.state;
@@ -296,14 +300,23 @@ export function step(world: World): World {
   const snap = journaling ? snapshotState(state) : null;
 
   const scheduledDischarges = dueEvents.filter(e => e.type === "discharge").map(e => e.data as { patientId?: string; encounterId?: string });
-  state = dischargeScheduledPatients(state, newClock, scheduledDischarges);
+  // ADR-008 sub-streams: every handler below draws from its own rng stream.
+  state = dischargeScheduledPatients(state, withSubStream(newClock, "evt:discharge"), scheduledDischarges);
 
+  // edDischargeHandler settles one patient per event, so same-tick events each need their own draw.
+  // The first keeps the plain stream name. The other result handlers settle all open orders at once.
+  let edDischarges = 0;
   for (const evt of dueEvents) {
     switch (evt.type) {
-      case "lab_result": state = labResultHandler(state, newClock, world.queue); break;
-      case "rad_result": state = radResultHandler(state, newClock, world.queue); break;
-      case "ed_discharge": state = edDischargeHandler(state, newClock, world.queue); break;
-      case "surgery_done": state = surgeryResultHandler(state, newClock, world.queue); break;
+      case "lab_result": state = labResultHandler(state, withSubStream(newClock, "evt:lab_result"), world.queue); break;
+      case "rad_result": state = radResultHandler(state, withSubStream(newClock, "evt:rad_result"), world.queue); break;
+      case "ed_discharge": {
+        const stream = edDischarges === 0 ? "evt:ed_discharge" : `evt:ed_discharge#${edDischarges}`;
+        edDischarges++;
+        state = edDischargeHandler(state, withSubStream(newClock, stream), world.queue);
+        break;
+      }
+      case "surgery_done": state = surgeryResultHandler(state, withSubStream(newClock, "evt:surgery_done"), world.queue); break;
       // Phase E: macro→micro coupling — consume events from Kronos adapter
       case "admission_surge": {
         const multiplier = (evt.data as { multiplier?: number }).multiplier ?? 1.0;
@@ -332,10 +345,10 @@ export function step(world: World): World {
     state = handler(state, newClock, world.queue);
   }
 
-  state = medAdminHandler(state, newClock, world.queue);
-  state = orderCompleteHandler(state, newClock, world.queue);
+  state = medAdminHandler(state, withSubStream(newClock, "medAdmin"), world.queue);
+  state = orderCompleteHandler(state, withSubStream(newClock, "orderComplete"), world.queue);
 
-  const mmResult = runMmConference(state, newClock, world.queue);
+  const mmResult = runMmConference(state, withSubStream(newClock, "mmConference"), world.queue);
   state = mmResult.state;
 
   state = { ...state, _calendarTicks: newClock.tick, _rngSeed: newClock.rngSeed };
@@ -349,8 +362,8 @@ export function step(world: World): World {
     if (newClock.tick > 0 && newClock.tick % 100 === 0) {
       // ADR-004 D1 flag plumbing: thread the live queue through so the
       // snapshot can persist pending events. saveSnapshot itself gates on
-      // DR_DURABLE_QUEUE, so OFF-mode bytes are unchanged.
-      saveSnapshot(newClock.tick, state, world.queue); // branchId=null for main universe
+      // DR_DURABLE_QUEUE. The world's ID counters are always saved.
+      saveSnapshot(newClock.tick, state, world.queue, undefined, C()); // branchId=null for main universe
     }
     journalCommitTransaction();
     if (newClock.tick > 0 && newClock.tick % 500 === 0) {
@@ -449,8 +462,20 @@ const HANDLER_SKIP: [HandlerFn, number][] = [
   [cleanupHandler, 10],         // Prune old data
 ];
 
+/** Each handler's rng stream is keyed by its function name (stable across reordering). */
+const HANDLER_STREAMS: string[] = HANDLER_SKIP.map(([fn]) => fn.name);
+/** Handler names in execution order (index matches buildHandlers()). */
+export const HANDLER_NAMES: readonly string[] = HANDLER_STREAMS;
+if (HANDLER_STREAMS.some(n => !n) || new Set(HANDLER_STREAMS).size !== HANDLER_STREAMS.length) {
+  throw new Error("HANDLER_SKIP: every handler needs a unique function name (it keys its rng sub-stream)");
+}
+
 export function buildHandlers(): HandlerFn[] {
-  return HANDLER_SKIP.map(([fn, n]) => n > 1 ? everyN(fn, n) : fn);
+  return HANDLER_SKIP.map(([fn, n], i) => {
+    const name = HANDLER_STREAMS[i]!;
+    const isolated: HandlerFn = (state, clock, queue) => fn(state, withSubStream(clock, name), queue);
+    return n > 1 ? everyN(isolated, n) : isolated;
+  });
 }
 
 export function resumeWorld(state: HospitalState, startTick: number, journalPath: string): World {
@@ -459,6 +484,7 @@ export function resumeWorld(state: HospitalState, startTick: number, journalPath
   clock.tick = startTick;
   clock.hospitalTimeMs = startTick * 1000 * 60;
   clock.running = false;
+  const storedCounters = getStashedCounters(state);
   // ADR-004 D1: rebuild the EventQueue in stored order on the resume path.
   // The ordered pending-event list travels on transient props attached by
   // deserializeState (stripped here so HospitalState shape is unchanged).
@@ -508,5 +534,7 @@ export function resumeWorld(state: HospitalState, startTick: number, journalPath
     queue,
     journalPath,
     handlers: buildHandlers(),
+    // Saved counters when the snapshot has them, else continue after the highest stored IDs.
+    counters: storedCounters ? cloneCounters(storedCounters) : countersFromState(state),
   };
 }

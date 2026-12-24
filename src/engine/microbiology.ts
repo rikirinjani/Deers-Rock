@@ -1,6 +1,7 @@
 import type { HospitalState } from "./state-store.js";
 import type { Clock } from "./clock.js";
 import { EventQueue } from "./event-queue.js";
+import { C } from "./world-counters.js";
 
 export type MicrobeType = "gram_positive" | "gram_negative" | "fungus" | "parasite";
 export type MicroTestType = "gram_stain" | "culture" | "sensitivity" | "pcr" | "rapid_antigen";
@@ -42,8 +43,7 @@ const SENSITIVITY_PANEL: Record<string, string[]> = {
   "Pseudomonas aeruginosa": ["Ceftazidime S", "Meropenem S", "Ciprofloxacin S", "Gentamicin R"],
 };
 
-let orderCounter = 0;
-export function resetMicrobiologyCounter(): void { orderCounter = 0; }
+export function resetMicrobiologyCounter(): void { C().micro = 0; }
 
 export function initMicroState(): MicroState {
   return { orders: new Map() };
@@ -61,25 +61,32 @@ export function microbiologyHandler(state: HospitalState, clock: Clock, _queue: 
     if (microStaff.length > 0) microId = microStaff[Math.floor(clock.rng() * microStaff.length)]!.id;
   }
 
+  // Patients with an open (not completed) order, built once per call and kept
+  // current as orders are added below (2026-10-27: was a scan of every order
+  // per active encounter, O(encounters × orders); same result).
+  const openOrderPatients = new Set<string>();
+  for (const o of newOrders.values()) if (o.status !== "completed") openOrderPatients.add(o.patientId);
+
   for (const enc of state.encounters.values()) {
     if (enc.status !== "active") continue;
     const patient = state.patients.get(enc.patientId);
     if (!patient) continue;
     const hasMicroDx = patient.diagnoses.some(d => ["J15", "J12", "A09", "N39", "A91", "K35"].includes(d.code));
-    const alreadyOrdered = Array.from(newOrders.values()).some(o => o.patientId === enc.patientId && o.status !== "completed");
+    const alreadyOrdered = openOrderPatients.has(enc.patientId);
 
     if (hasMicroDx && !alreadyOrdered && clock.rng() > 0.7 && clock.tick > 10) {
-      orderCounter++;
-      const specimen = ["Blood", "Sputum", "Urine", "Stool", "Wound swab", "CSF"][orderCounter % 6]!;
+      C().micro++;
+      const specimen = ["Blood", "Sputum", "Urine", "Stool", "Wound swab", "CSF"][C().micro % 6]!;
       const testTypes: MicroTestType[] = ["gram_stain", "culture", "sensitivity", "pcr"];
       const testType = testTypes[Math.floor(clock.rng() * 4)]!;
-      newOrders.set(`MICRO-${orderCounter}`, {
-        id: `MICRO-${orderCounter}`, encounterId: enc.id, patientId: enc.patientId,
+      newOrders.set(`MICRO-${C().micro}`, {
+        id: `MICRO-${C().micro}`, encounterId: enc.id, patientId: enc.patientId,
         specimen, testType, status: "pending",
         orderedAt: clock.hospitalTimeMs, completedAt: null,
         organism: null, gramStain: null, sensitivity: [],
         microbeType: null, microbiologistId: null,
       });
+      openOrderPatients.add(enc.patientId);
     }
   }
 

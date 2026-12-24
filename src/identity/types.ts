@@ -35,11 +35,19 @@ export interface Identity {
   nationality: string;
   addressKtp: Address;
   addressDomisili: Address;
+  /** Epic X M10.5a: set by non-Indonesian locales (absent = Indonesian). */
+  locale?: "ID" | "US";
+  /** US medical record number (also stored in nik.value, the national-ID slot). */
+  mrn?: string;
 }
 
-export type Religion = "Islam" | "Kristen Protestan" | "Katolik" | "Hindu" | "Buddha" | "Khonghucu";
+export type Religion = "Islam" | "Kristen Protestan" | "Katolik" | "Hindu" | "Buddha" | "Khonghucu"
+  // Epic X M10.5a (US locale)
+  | "Christian" | "Jewish" | "Muslim" | "Unaffiliated" | "Other";
 
-export type MaritalStatus = "Belum Kawin" | "Kawin" | "Cerai Hidup" | "Cerai Mati";
+export type MaritalStatus = "Belum Kawin" | "Kawin" | "Cerai Hidup" | "Cerai Mati"
+  // Epic X M10.5a (US locale)
+  | "Single" | "Married" | "Divorced" | "Widowed";
 
 export interface ProvinceData {
   code: string;
@@ -64,7 +72,10 @@ export interface DistrictData {
 export interface ReferralFacility {
   id: string;
   name: string;
-  type: "Puskesmas" | "Klinik" | "RS Tipe D" | "RS Tipe C";
+  type: "Puskesmas" | "Klinik" | "RS Tipe D" | "RS Tipe C"
+    // Epic X M10.5a (US transfer network)
+    | "Rural Health Clinic" | "Urgent Care" | "Critical Access Hospital" | "Community Hospital"
+    | "Regional Medical Center" | "Tertiary Referral Center" | "Level I Trauma Center";
   provinceCode: string;
   regencyCode: string;
   capacity: number;
@@ -84,4 +95,13 @@ export interface ReferralLetter {
   referralDate: number;
   status: "active" | "received" | "completed" | "returned";
   notes: string;
+  /** Epic IX M9.3 (2026-10-27): how the patient travels, set when the letter is received. */
+  transport?: "ambulance" | "self" | "sea_air";
+  dispatchId?: string;
+  /** Tick the patient reaches Deer's Rock; the visit is created at/after this. */
+  arrivalTick?: number;
+  /** Set on arrival: the referral visit's encounter (letter → completed). */
+  encounterId?: string;
+  /** The PAT-REF-* placeholder the letter carried before the real Patient existed. */
+  placeholderPatientId?: string;
 }

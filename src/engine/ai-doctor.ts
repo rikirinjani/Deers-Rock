@@ -1,3 +1,4 @@
+import { THERAPIES } from "./respiratory.js";
 import type { HospitalState, CaseRecord } from "./state-store.js";
 import type { Clock } from "./clock.js";
 import { EventQueue } from "./event-queue.js";
@@ -8,23 +9,81 @@ import { ICD_PROTOCOLS, mapIcdToActions, mapIcdToSpecialty, getVitalsTriggers, a
 import { getActionRanking } from "./agent-learning.js";
 import { LAB_TESTS } from "./lab.js";
 import { MEDICATIONS } from "./pharmacy.js";
+import { checkDrugAllergy } from "./pharmacy-knowledge.js";
+import { getFormulary } from "../locale/registry.js";
 import { RAD_STUDIES } from "./radiology.js";
-import { DRUG_CATALOG } from "./drug-catalog.js";
+import { activeCatalog, DRUG_BY_CODE as DRUG_BY_CODE_BASE } from "./drug-catalog.js";
 import { appendCharge } from "./charge-generator.js";
-import { RESPIRATORY_ACTIVATION_FEE } from "./price-tables.js";
+import { respiratoryActivationFee } from "./price-tables.js";
+import { isClinicalVitalsEnabled } from "./config.js";
+import { noteRespiratory } from "./treatment-effects.js";
 
 /**
  * Alias mapping: protocol action labels → drug codes.
  * Covers cases where protocol uses a descriptive label that doesn't exactly
  * match the catalog INN name (e.g. "Artemisinin-combination therapy" → "ART").
  */
-const LABEL_TO_CODE: Record<string, string> = {
+export const LABEL_TO_CODE: Record<string, string> = {
   "Artemisinin-combination therapy": "ART",
   "N-acetylcysteine 100mg/kg": "NAC",
   "N-acetylcysteine 600mg": "NAC",
   "Metoprolol 50mg": "METO",
   "Morphine 5mg": "MOR5",
 };
+
+/**
+ * Resolve a protocol medication action to an orderable drug under the active
+ * formulary: direct match by name or code, then alias; an off-formulary drug is
+ * replaced by the formulary's substitute, or dropped when it has none.
+ */
+export function resolveOrderableMed(label: string, detail?: string): { med: { code: string; name: string; dose: string; route: string }; displayName: string } | undefined {
+  const directMed = MEDICATIONS.find(m => m.name === label || m.code === detail)
+    ?? activeCatalog().filter(d => !DRUG_BY_CODE_BASE.has(d.code)).map(d => ({ code: d.code, name: d.innName, dose: d.dose, route: d.route })).find(m => m.name === label || m.code === detail);
+  const aliasCode = LABEL_TO_CODE[label] ?? detail;
+  const aliasDrug = aliasCode !== detail
+    ? activeCatalog().find(d => d.code === aliasCode)
+    : undefined;
+  const catalogMed = directMed ?? (aliasDrug ? { code: aliasDrug.code, name: aliasDrug.innName, dose: aliasDrug.dose, route: aliasDrug.route } : undefined);
+  if (!catalogMed) return undefined;
+  const formulary = getFormulary();
+  let med: typeof catalogMed | undefined = formulary.isAvailable(catalogMed.code) ? catalogMed : undefined;
+  if (!med) {
+    const subCode = formulary.substitute(catalogMed.code);
+    const sub = subCode ? activeCatalog().find(d => d.code === subCode) : undefined;
+    if (sub) med = { code: sub.code, name: sub.innName, dose: sub.dose, route: sub.route };
+  }
+  return med ? { med, displayName: formulary.displayName(med.code, med.name ?? med.code) } : undefined;
+}
+
+/**
+ * Resolve a medication action for a patient: the allergy-conditional alternative
+ * replaces the drug when the patient is allergic to it (only actions that declare
+ * one, i.e. US order sets), else the action's own drug.
+ */
+/**
+ * Therapy type of a respiratory protocol action. `detail` is the type itself in most protocols
+ * but a clinical note in some ("supportive", "NIV"), so anything else is read from the label.
+ * Bilevel non-invasive ventilation is modelled as CPAP (as respiratory.ts does for BiPAP).
+ */
+export function respiratoryTherapyType(action: { label: string; detail?: string }): RespiratoryOrder["therapyType"] {
+  const exact = THERAPIES.find(t => t.type === action.detail);
+  if (exact) return exact.type;
+  const text = `${action.label} ${action.detail ?? ""}`.toLowerCase();
+  if (/non-invasive|\bniv\b|cpap|bipap/.test(text)) return "CPAP";
+  if (text.includes("ventilat")) return "ventilator";
+  if (text.includes("nebuli")) return "nebulizer";
+  if (text.includes("physiotherapy")) return "chest-PT";
+  return "oxygen";
+}
+
+export function resolveActionMed(action: { label: string; detail?: string; ifAllergic?: { label: string; detail?: string } }, allergies: string[]): ReturnType<typeof resolveOrderableMed> {
+  const resolved = resolveOrderableMed(action.label, action.detail);
+  const alt = action.ifAllergic;
+  if (resolved && alt && checkDrugAllergy(resolved.med.code, allergies)) {
+    return resolveOrderableMed(alt.label, alt.detail) ?? resolved;
+  }
+  return resolved;
+}
 
 const ROUND_INTERVAL = 4;
 
@@ -38,6 +97,7 @@ export function aiDoctorHandler(state: HospitalState, clock: Clock, queue: Event
   let newDietOrders = new Map(state.dietOrders);
   let newSpecOrders = new Map(state.specialtyOrders);
   let newEncounters = new Map(state.encounters);
+  const clinical = isClinicalVitalsEnabled();
   let caseMemory = new Map(state._doctorCaseMemory ?? []);
   // ADR-015 D7: charges map copied lazily on first respiratory order created
   // here (activation fee) — same pattern as ai-pharmacy.ts. No rng added.
@@ -51,6 +111,41 @@ export function aiDoctorHandler(state: HospitalState, clock: Clock, queue: Event
   );
 
   const activeEncounters = Array.from(state.encounters.values()).filter(e => e.status === "active");
+
+  // Oracle-issue #4: per-patient order-key index, built ONCE per handler call
+  // (O(Σorders + encounters)). Until 2026-10-27 it was rebuilt inside the
+  // encounter loop, i.e. O(encounters × Σorders): ~80% of run time by sim-day 2.
+  // Patients whose orders change during this pass are re-indexed on demand,
+  // so every encounter sees exactly what the per-encounter rebuild produced.
+  type OrderLike = { patientId: string; description?: string; testName?: string; medication?: { name: string }; studyType?: string };
+  const indexOrders = (into: Map<string, Set<string>>, orders: Iterable<OrderLike>, prefix: string, only?: string) => {
+    for (const o of orders) {
+      if (only !== undefined && o.patientId !== only) continue;
+      let keys = into.get(o.patientId);
+      if (!keys) { keys = new Set(); into.set(o.patientId, keys); }
+      if (o.description) keys.add(`${prefix}:${o.description}`);
+      else if (o.testName) keys.add(`${prefix}:${o.testName}`);
+      else if (o.medication) keys.add(`${prefix}:${o.medication.name}`);
+      else if (o.studyType) keys.add(`${prefix}:${o.studyType}`);
+    }
+  };
+  const buildIndex = (only?: string): Map<string, Set<string>> => {
+    const idx = new Map<string, Set<string>>();
+    indexOrders(idx, newPhysOrders.values(), "physician", only);
+    indexOrders(idx, newLabOrders.values(), "lab", only);
+    indexOrders(idx, newMedOrders.values(), "med", only);
+    indexOrders(idx, newRadOrders.values(), "rad", only);
+    return idx;
+  };
+  const patientOrderKeys = buildIndex();
+  const dirtyPatients = new Set<string>();
+  const orderKeysFor = (patientId: string): Set<string> => {
+    if (dirtyPatients.has(patientId)) {
+      patientOrderKeys.set(patientId, buildIndex(patientId).get(patientId) ?? new Set());
+      dirtyPatients.delete(patientId);
+    }
+    return patientOrderKeys.get(patientId) ?? new Set<string>();
+  };
 
   for (const enc of activeEncounters) {
     const patient = state.patients.get(enc.patientId);
@@ -68,7 +163,7 @@ export function aiDoctorHandler(state: HospitalState, clock: Clock, queue: Event
     const doctorId = enc.attendingDoctorId;
     const doctor = doctorId ? agentPool.agents.get(doctorId) : undefined;
 
-    const clinicalActions: { action: { type: string; label: string; priority: number; detail?: string }; reason: string }[] = [];
+    const clinicalActions: { action: { type: string; label: string; priority: number; detail?: string; ifAllergic?: { label: string; detail?: string } }; reason: string }[] = [];
 
     for (const dx of patient.diagnoses) {
       if (!dx.active) continue;
@@ -132,26 +227,13 @@ export function aiDoctorHandler(state: HospitalState, clock: Clock, queue: Event
     const topActions = deduped.slice(0, 4);
 
     const keyPrefix = `AI-${clock.tick}-${enc.patientId}`;
-    // Oracle-issue #4 fix: build per-patient order-index ONCE per handler call
-    // instead of scanning all maps per encounter (O(encounters × Σorders) → O(Σorders + encounters)).
-    // Maps are copied above (newPhysOrders etc.) so we index the copies, not the originals.
-    const patientOrderKeys = new Map<string, Set<string>>();
-    const addPatientOrders = (orders: Iterable<{ patientId: string; description?: string; testName?: string; medication?: { name: string }; studyType?: string }>, prefix: string) => {
-      for (const o of orders) {
-        let keys = patientOrderKeys.get(o.patientId);
-        if (!keys) { keys = new Set(); patientOrderKeys.set(o.patientId, keys); }
-        if (o.description) keys.add(`${prefix}:${o.description}`);
-        else if (o.testName) keys.add(`${prefix}:${o.testName}`);
-        else if (o.medication) keys.add(`${prefix}:${o.medication.name}`);
-        else if (o.studyType) keys.add(`${prefix}:${o.studyType}`);
-      }
-    };
-    addPatientOrders(newPhysOrders.values(), "physician");
-    addPatientOrders(newLabOrders.values(), "lab");
-    addPatientOrders(newMedOrders.values(), "med");
-    addPatientOrders(newRadOrders.values(), "rad");
-
-    const existingOrderKeys = patientOrderKeys.get(enc.patientId) ?? new Set<string>();
+    // Snapshot of this patient's existing order keys (built once per handler
+    // call, see orderKeysFor above).
+    const existingOrderKeys = orderKeysFor(enc.patientId);
+    // Orders created below belong to this patient; a later encounter of the
+    // same patient in this pass must see them, as the old per-encounter
+    // rebuild did.
+    dirtyPatients.add(enc.patientId);
 
     const taken: string[] = [];
     const caseKey = `CASE-${enc.id}`;
@@ -190,14 +272,9 @@ export function aiDoctorHandler(state: HospitalState, clock: Clock, queue: Event
           break;
         }
         case "medication": {
-          // Direct match by name or code, then alias fallback
-          const directMed = MEDICATIONS.find(m => m.name === ca.action.label || m.code === ca.action.detail);
-          const aliasCode = LABEL_TO_CODE[ca.action.label] ?? ca.action.detail;
-          const aliasDrug = aliasCode !== ca.action.detail
-            ? DRUG_CATALOG.find(d => d.code === aliasCode)
-            : undefined;
-          const med = directMed ?? (aliasDrug ? { code: aliasDrug.code, name: aliasDrug.innName, dose: aliasDrug.dose, route: aliasDrug.route } : undefined);
-          const medName = med?.name ?? med?.code ?? ca.action.label;
+          const resolved = resolveActionMed(ca.action, patient.allergies);
+          const med = resolved?.med;
+          const medName = resolved ? resolved.displayName : ca.action.label;
           if (med && !existingOrderKeys.has(`med:${medName}`)) {
             const order: MedicationOrder = {
               id: `${keyPrefix}-${med.code}`,
@@ -245,7 +322,7 @@ export function aiDoctorHandler(state: HospitalState, clock: Clock, queue: Event
         }
         case "respiratory": {
           if (!existingOrderKeys.has(`physician:${ca.action.label}`)) {
-            const therapyType = ca.action.detail as RespiratoryOrder["therapyType"] ?? "oxygen";
+            const therapyType = respiratoryTherapyType(ca.action);
             const order: RespiratoryOrder = {
               id: `${keyPrefix}-RT`,
               encounterId: enc.id, patientId: enc.patientId,
@@ -254,11 +331,13 @@ export function aiDoctorHandler(state: HospitalState, clock: Clock, queue: Event
               orderedAt: clock.hospitalTimeMs, notes: null,
             };
             newRespOrders.set(order.id, order);
+            // P-002 C: oxygen / CPAP / ventilator support starts a treatment on the encounter.
+            if (clinical) newEncounters = noteRespiratory(newEncounters, state.encounters, enc.id, therapyType, ca.action.label, clock.tick);
             // ADR-015 D7: per-order activation fee (mirrors respiratory.ts).
             if (chargesMut === null) chargesMut = new Map(state.charges);
             appendCharge(chargesMut, clock, enc.id, enc.patientId, "respiratory",
               `Respiratory therapy: ${therapyType}`, undefined,
-              { code: therapyType, unitPrice: RESPIRATORY_ACTIVATION_FEE, quantity: 1 });
+              { code: therapyType, unitPrice: respiratoryActivationFee(), quantity: 1 });
             taken.push(orderKey);
           }
           break;

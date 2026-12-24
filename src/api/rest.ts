@@ -33,8 +33,11 @@ import {
   STANDARD_SCENARIOS, runStandardScenario,
 } from "../timeline/engine.js";
 import { getConsumptionByDept, getConsumptionByItem, getDeptConsumption, checkReorderAlerts } from "../engine/dept-consumption.js";
+import { withCounters } from "../engine/world-counters.js";
 import { getDischargePlans, getFollowUpStats } from "../engine/discharge-planning.js";
 import { getKamarJenazahRecords } from "../engine/kamar-jenazah.js";
+import { summarizeAgentHealth } from "../agent/system.js";
+import { getActionRankingDistribution } from "../engine/agent-learning.js";
 import { getUpcomingAppointments } from "../engine/appointment-scheduling.js";
 import { getAllCoderProfiles } from "../engine/ai-coder.js";
 import type { SimControl, SimEvent } from "../engine/sim-control.js";
@@ -242,6 +245,8 @@ export function apiRoutes(req: http.IncomingMessage, res: http.ServerResponse, w
     for (const a of agents) byRole[a.role] = (byRole[a.role] ?? 0) + 1;
     json(res, { total: agents.length, available: agents.filter(a => a.status.inShift && a.status.kesehatan !== "sakit_berat").length, byRole, sick: agents.filter(a => a.status.kesehatan !== "sehat").length, pregnant: agents.filter(a => a.status.isHamil).length }); return true;
   }
+  // Epic VI M6.1: agent health status + fatigue alerts (dashboard Staff Health panel)
+  if (p === "/api/agents/health") { json(res, summarizeAgentHealth(w.state)); return true; }
   if (p === "/api/referral") { json(res, { letters: toArr(w.state._referralState.letters), stats: { total: w.state._referralState.letters.size, facilities: w.state._referralState.facilities.size } }); return true; }
   if (p === "/api/referral/letters") { json(res, toArr(w.state._referralState.letters)); return true; }
   if (p === "/api/referral/facilities") { json(res, Array.from(w.state._referralState.facilities.values())); return true; }
@@ -535,6 +540,14 @@ export function apiRoutes(req: http.IncomingMessage, res: http.ServerResponse, w
     json(res, { diagnoses: summary });
     return true;
   }
+  // Epic VII M7.3: learned action-ranking distribution (?icd=I10 to filter, ?top=N actions per dx)
+  if (p === "/api/learning/action-ranking") {
+    const dist = getActionRankingDistribution(w.state._learningMemory ?? { byDiagnosis: new Map() }, url.searchParams.get("icd") ?? undefined);
+    const top = Number(url.searchParams.get("top") ?? 0);
+    if (top > 0) for (const d of dist.diagnoses) d.actions = d.actions.slice(0, top);
+    json(res, dist);
+    return true;
+  }
   if (p === "/api/top-icd") {
     if (w.state._icdTop10) { json(res, w.state._icdTop10); return true; }
     json(res, { period: 0, tick: 0, top10: [] }); return true;
@@ -574,11 +587,37 @@ export function apiRoutes(req: http.IncomingMessage, res: http.ServerResponse, w
     });
     return true;
   }
+  // Epic IX M9.3: ambulance fleet + dispatches (BLS/ALS, cost, charged encounter)
+  if (p === "/api/ambulance" && req.method === "GET") {
+    const amb = w.state._ambulanceState;
+    const ds = Array.from(amb?.dispatches.values() ?? []);
+    json(res, {
+      fleet: Array.from(amb?.fleet.values() ?? []),
+      total: ds.length,
+      byStatus: { "en-route": ds.filter(d => d.status === "en-route").length, arrived: ds.filter(d => d.status === "arrived").length },
+      totalCostIdr: ds.reduce((n, d) => n + d.costIdr, 0),
+      charged: ds.filter(d => d.chargeId).length,
+      recent: ds.slice(-20).reverse(),
+    });
+    return true;
+  }
+  // Epic IX M9.3: Jasa Raharja incidents (one per accident) and their claims
+  if (p === "/api/jr-incidents" && req.method === "GET") {
+    const incidents = Array.from(w.state._jrState?.incidents.values() ?? []);
+    const claims = Array.from(w.state.insuranceClaims.values()).filter(c => c.payer === "Jasa Raharja");
+    json(res, {
+      total: incidents.length,
+      jrClaims: claims.length,
+      jrClaimsWithIncident: claims.filter(c => c.incidentRef).length,
+      incidents: incidents.slice(-20).reverse().map(i => ({ ...i, claims: claims.filter(c => c.incidentRef === i.id).map(c => c.id) })),
+    });
+    return true;
+  }
   // Epic VI: Kamar jenazah / forensik
   if (p === "/api/kamar-jenazah" && req.method === "GET") {
     const records = Array.from(getKamarJenazahRecords(w.state).values());
     const active = records.filter(r => r.status !== "released");
-    json(res, { total: records.length, active, byStatus: { received: records.filter(r=>r.status==="received").length, stored: records.filter(r=>r.status==="stored").length, released: records.filter(r=>r.status==="released").length }, byForensic: { none: records.filter(r=>r.forensicFlag==="none").length, suspicious: records.filter(r=>r.forensicFlag==="suspicious").length, legal_hold: records.filter(r=>r.forensicFlag==="legal_hold").length, autopsy: records.filter(r=>r.forensicFlag==="autopsy_required").length } });
+    json(res, { total: records.length, active, byStatus: { received: records.filter(r=>r.status==="received").length, stored: records.filter(r=>r.status==="stored").length, autopsy_done: records.filter(r=>r.status==="autopsy_done").length, released: records.filter(r=>r.status==="released").length }, certified: records.filter(r=>r.causeOfDeathCertified).length, byForensic: { none: records.filter(r=>r.forensicFlag==="none").length, suspicious: records.filter(r=>r.forensicFlag==="suspicious").length, legal_hold: records.filter(r=>r.forensicFlag==="legal_hold").length, autopsy: records.filter(r=>r.forensicFlag==="autopsy_required").length } });
     return true;
   }
   // Epic VI: Sick leave records
@@ -591,12 +630,16 @@ export function apiRoutes(req: http.IncomingMessage, res: http.ServerResponse, w
   // Epic VI: Appointments
   if (p === "/api/appointments" && req.method === "GET") {
     const appts = Array.from((w.state as unknown as { _appointmentState?: { appointments: Map<string, any> } })._appointmentState?.appointments?.values() ?? []);
-    json(res, { total: appts.length, byStatus: { scheduled: appts.filter(a=>a.status==="scheduled").length, checked_in: appts.filter(a=>a.status==="checked_in").length, completed: appts.filter(a=>a.status==="completed").length, no_show: appts.filter(a=>a.status==="no_show").length }, upcoming: appts.filter(a => a.status === "scheduled").slice(0, 20) });
+    const byStatus: Record<string, number> = { scheduled: 0, checked_in: 0, in_consultation: 0, completed: 0, no_show: 0, cancelled: 0 };
+    for (const a of appts) byStatus[a.status] = (byStatus[a.status] ?? 0) + 1;
+    const due = byStatus.completed! + byStatus.no_show! + byStatus.checked_in! + byStatus.in_consultation!;
+    json(res, { total: appts.length, byStatus, attendanceRate: due > 0 ? Math.round(((due - byStatus.no_show!) / due) * 100) / 100 : null, upcoming: getUpcomingAppointments(w.state, w.clock.tick).slice(0, 20) });
     return true;
   }
   // ADR-018: AI Medical Coder — coder profiles + accuracy stats
   if (p === "/api/coders" && req.method === "GET") {
-    const profiles = getAllCoderProfiles();
+    // Profiles live in the world's own counters, which are only current inside step().
+    const profiles = w.counters ? withCounters(w.counters, getAllCoderProfiles) : getAllCoderProfiles();
     json(res, { coders: profiles.map(c => ({ name: c.name, specialty: c.specialty, accuracy: c.accuracy, casesProcessed: c.casesProcessed })), totalCharts: w.state.medicalCharts.size, coded: Array.from(w.state.medicalCharts.values()).filter(c => c.status === "coded").length });
     return true;
   }

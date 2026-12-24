@@ -1,5 +1,6 @@
 import type { Medication, Diagnosis } from "../patient/schema.js";
-import { DRUG_CATALOG, getDrug } from "./drug-catalog.js";
+import { DRUG_CATALOG, getDrug, findDrug } from "./drug-catalog.js";
+import { getFormulary } from "../locale/registry.js";
 
 /** Allergen groups per drug code. Extended from 22 to 50 drugs. */
 export const MED_ALLERGEN_MAP: Record<string, string[]> = {
@@ -468,11 +469,15 @@ export function getDoseRange(drugCode: string): { minMg: number; maxMg: number; 
     "HYS": { minMg: 10, maxMg: 20, maxDailyMg: 60, unit: "mg" },
     "CLC": { minMg: 0.5, maxMg: 1, maxDailyMg: 3, unit: "mg" },
   };
-  return all[drugCode] ?? null;
+  const known = all[drugCode];
+  if (known) return known;
+  const ext = findDrug(drugCode);   // locale extension drugs carry their own range
+  return ext && ext.minMg !== undefined && ext.maxMg !== undefined && ext.maxDailyMg !== undefined
+    ? { minMg: ext.minMg, maxMg: ext.maxMg, maxDailyMg: ext.maxDailyMg, unit: "mg" } : null;
 }
 
 export function checkDrugAllergy(drugCode: string, patientAllergies: string[]): string | null {
-  const allergens = MED_ALLERGEN_MAP[drugCode];
+  const allergens = MED_ALLERGEN_MAP[drugCode] ?? findDrug(drugCode)?.allergens;
   if (!allergens || allergens.length === 0) return null;
   for (const a of allergens) {
     if (patientAllergies.some(pa => pa.toLowerCase().includes(a.toLowerCase()))) {
@@ -484,7 +489,8 @@ export function checkDrugAllergy(drugCode: string, patientAllergies: string[]): 
 
 export function checkDiagnosisContraindication(drugCode: string, diagnoses: Diagnosis[]): { contraindicated: boolean; warnings: string[] } {
   const warnings: string[] = [];
-  for (const contra of DRUG_DIAGNOSIS_CONTRA) {
+  const extraContra = getFormulary().extraContraindications;
+  for (const contra of extraContra.length ? DRUG_DIAGNOSIS_CONTRA.concat(extraContra) : DRUG_DIAGNOSIS_CONTRA) {
     if (contra.drugCode !== drugCode) continue;
     for (const dx of diagnoses) {
       if (contra.diagCodes.some(code => dx.code.startsWith(code))) {
@@ -731,10 +737,11 @@ export function checkDrugInteraction(
     },
   };
 
-  if (!INTERACTIONS[newDrug.code]) return { severity: "none", description: null };
+  const extra = getFormulary().extraInteractions[newDrug.code];   // locale extension drugs (US)
+  if (!INTERACTIONS[newDrug.code] && !extra) return { severity: "none", description: null };
 
   for (const existing of existingMedications) {
-    const interaction = INTERACTIONS[newDrug.code]?.[existing.code];
+    const interaction = INTERACTIONS[newDrug.code]?.[existing.code] ?? extra?.[existing.code];
     if (interaction) return { severity: interaction.severity, description: interaction.desc };
   }
   return { severity: "none", description: null };

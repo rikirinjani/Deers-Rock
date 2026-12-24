@@ -1,11 +1,11 @@
-import { DRUG_CATALOG } from "./drug-catalog.js";
+import { DRUG_CATALOG, findDrug } from "./drug-catalog.js";
 import type { HospitalState } from "./state-store.js";
 import type { Clock } from "./clock.js";
 import { EventQueue } from "./event-queue.js";
 import type { MedicationOrder, Charge } from "../patient/schema.js";
 import { dispenseItem, getStock } from "./central-supply.js";
 import { appendCharge } from "./charge-generator.js";
-import { DRUG_PRICES, PHARMACY_FALLBACK_PRICE } from "./price-tables.js";
+import { drugPrice } from "./price-tables.js";
 import { checkDrugAllergy, checkDiagnosisContraindication, checkDrugInteraction, getDoseRange } from "./pharmacy-knowledge.js";
 import { getDeteriorationRate } from "./agent-learning.js";
 
@@ -101,7 +101,7 @@ function processPharmacyOrders(state: HospitalState, clock: Clock, mode: "inpati
       warnings.push(`Learning: ${primaryDx!.name} has ${(deteriorationRate * 100).toFixed(0)}% historical deterioration — verify therapy appropriateness`);
     }
 
-    const supplyCode = MED_TO_SUPPLY[drugCode];
+    const supplyCode = MED_TO_SUPPLY[drugCode] ?? findDrug(drugCode)?.supplyCode;
     const stockAvailable = supplyCode ? getStock(stateMut, supplyCode) > 0 : true;
     if (!stockAvailable) {
       warnings.push(`Insufficient stock for ${order.medication.name} (${supplyCode})`);
@@ -128,7 +128,7 @@ function processPharmacyOrders(state: HospitalState, clock: Clock, mode: "inpati
       // ADR-015 D1: billed price = acquisition cost × PHARMACY_MARKUP (1.25),
       // computed at module load in price-tables.ts; flat fallback when the
       // drug code misses the catalog. amount = unitPrice × 1 (canonical).
-      const unitPrice = DRUG_PRICES.get(drugCode) ?? PHARMACY_FALLBACK_PRICE;
+      const unitPrice = drugPrice(drugCode);
       appendCharge(chargesMut, clock, order.encounterId, order.patientId, "pharmacy",
         `Dispensed: ${order.medication.name}`, undefined, { code: drugCode, unitPrice, quantity: 1 });
       stateMut = { ...stateMut, charges: chargesMut };

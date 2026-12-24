@@ -1,8 +1,9 @@
 import type { Identity, NIK, Address, Gender, Religion, MaritalStatus } from "./types.js";
 import { PROVINCES, STREET_NAMES, getRandomPostalCode } from "./data.js";
+import { SIM_REFERENCE_YEAR } from "./reference-year.js";
+import { C } from "../engine/world-counters.js";
 
-let nikCounter = 0;
-export function resetNikCounter(): void { nikCounter = 0; }
+export function resetNikCounter(): void { C().nik = 0; }
 
 function pickRandom<T>(arr: T[], rng?: () => number): T {
   const rand = rng ?? Math.random;
@@ -15,8 +16,7 @@ function generateBirthDate(gender: Gender, rng?: () => number): { dateStr: strin
   const age = rand() < 0.1
     ? Math.floor(rand() * 17) + 1
     : Math.floor(rand() * 70) + 18;
-  const now = new Date();
-  const year = now.getFullYear() - age;
+  const year = SIM_REFERENCE_YEAR - age;
   const month = 1 + Math.floor(rand() * 12);
   const maxDay = new Date(year, month, 0).getDate();
   const day = 1 + Math.floor(rand() * maxDay);
@@ -25,14 +25,14 @@ function generateBirthDate(gender: Gender, rng?: () => number): { dateStr: strin
 }
 
 function generateNIK(gender: Gender, birthDay: number, birthMonth: number, birthYear: number, rng?: () => number): NIK {
-  nikCounter++;
+  C().nik++;
   const province = pickRandom(PROVINCES, rng);
   const regency = pickRandom(province.kabupatenKota, rng);
   const district = pickRandom(regency.districts, rng);
 
   const nikDay = gender === "female" ? birthDay + 40 : birthDay;
   const datePart = `${String(nikDay).padStart(2, "0")}${String(birthMonth).padStart(2, "0")}${String(birthYear).slice(-2)}`;
-  const serial = String(nikCounter).padStart(4, "0").slice(-4);
+  const serial = String(C().nik).padStart(4, "0").slice(-4);
   const value = `${province.code}${regency.code}${district.code}${datePart}${serial}`;
 
   return {

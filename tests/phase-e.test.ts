@@ -1,8 +1,9 @@
 import { describe, it, expect } from "vitest";
-import { createWorld, runWorld, step } from "../src/engine/world.js";
+import { createWorld, runWorld, step, buildHandlers, HANDLER_NAMES } from "../src/engine/world.js";
 import { computeSupplyStress } from "../src/engine/central-supply.js";
 import { selectPrimaryDiagnosisCode } from "../src/engine/markov.js";
 import { mapMacroDisasterToScenario, getScenarioEffects } from "../src/engine/scenario.js";
+import { outpatientHandler } from "../src/engine/outpatient.js";
 
 // ==========================================================================
 // E1 — Macro → Micro coupling
@@ -123,8 +124,29 @@ describe("E1 staff_shortage — macro→micro coupling", () => {
       w.queue.schedule("staff_shortage", 0, { modifier: 0.5 });
       return runWorld(w, 50);
     })();
-    // Admission encounters should be unaffected by staff shortage
+    // Admission encounters should be unaffected by staff shortage.
+    // 2026-10-26: this held at seed 42 only by coincidence of counts (the
+    // encounter sets differed). outpatientHandler now draws from its own
+    // seeded sub-stream, so the capacity change no longer shifts later
+    // handlers' rng. The sets are identical here. A residual, real coupling
+    // remains for some seeds (e.g. 2): a patient still queued at a poli
+    // cannot present at the ED at the same time.
     expect(withShortage.state.encounters.size).toBe(baseline.state.encounters.size);
+    const ids = (w: typeof baseline) => Array.from(w.state.encounters.keys()).filter(k => !k.startsWith("POLI-")).sort();
+    expect(ids(withShortage)).toEqual(ids(baseline));
+  });
+
+  it("outpatient draws from its own sub-stream (step-level isolation)", () => {
+    // outpatientHandler draws clock.rng; buildHandlers hands it a sub-stream,
+    // so draws on the step clock itself never reach it or any other handler.
+    const w = createWorld(20, undefined, 42);
+    let draws = 0;
+    const sub = buildHandlers()[HANDLER_NAMES.indexOf("outpatientHandler")]!;
+    const before = w.clock.rng;
+    w.clock.rng = () => { draws++; return before(); };
+    sub(w.state, { ...w.clock, tick: 12 }, w.queue); // arrivals fire when tick % 4 === 0 (and % 3 for cadence)
+    expect(draws).toBe(0);
+    expect(outpatientHandler).toBeTypeOf("function");
   });
 });
 

@@ -1,6 +1,8 @@
 import type { HospitalAgent, AgentRole, DepartmentCode, Spesialisasi, AgentPool } from "./types.js";
-import { generateIdentity } from "../identity/generator.js";
+import { getIdentityLocale, getStaffing } from "../locale/registry.js";
 import { PROVINCES, STREET_NAMES, getRandomPostalCode } from "../identity/data.js";
+import { assignRoster } from "./roster.js";
+import { C } from "../engine/world-counters.js";
 
 const DOKTER_NAMES_M = ["dr. Agus", "dr. Bambang", "dr. Cahyono", "dr. Dwi", "dr. Eko", "dr. Faisal", "dr. Gatot", "dr. Hasan", "dr. Irwan", "dr. Joko", "dr. Kusno", "dr. Lukman", "dr. Marwan", "dr. Nurdin", "dr. Rahmat", "dr. Supardi", "dr. Taufik", "dr. Usman", "dr. Wawan", "dr. Yusuf"];
 const DOKTER_NAMES_F = ["dr. Ani", "dr. Dewi", "dr. Endang", "dr. Fitri", "dr. Gita", "dr. Hesti", "dr. Intan", "dr. Kartika", "dr. Lestari", "dr. Maya", "dr. Nurul", "dr. Putri", "dr. Ratna", "dr. Sari", "dr. Triana", "dr. Aisyah", "dr. Bunga", "dr. Citra", "dr. Fatmawati", "dr. Wulandari"];
@@ -65,16 +67,18 @@ function pickRandom<T>(arr: T[], rng?: () => number): T {
   return arr[Math.floor(rand() * arr.length)];
 }
 
-let agentCounter = 0;
-export function resetAgentCounter(): void { agentCounter = 0; }
+export function resetAgentCounter(): void { C().agent = 0; }
 
 export function generateAgent(role: AgentRole, rng?: () => number): HospitalAgent {
   const rand = rng ?? Math.random;
-  agentCounter++;
+  C().agent++;
   const isFemale = role === "bidan" || (["perawat", "apoteker", "nutrisionis", "psikolog", "pekerja_sosial"].includes(role) && rand() > 0.5) || rand() > 0.6;
   const gender: "male" | "female" = isFemale ? "female" : "male";
-  const identity = generateIdentity(gender, rng);
-  const age = new Date().getFullYear() - parseInt(identity.birthDate.split("-")[2] ?? "1990");
+  const locale = getIdentityLocale();
+  const identity = locale.identity(gender, rng);
+  // Staff are working-age (22-65). The identity draws a general-population age (1-87), so fold it
+  // deterministically into the working range instead of drawing again (no extra rng use).
+  const age = 22 + locale.ageOf(identity) % 44;
 
   const rd = ROLE_DEPARTMENT[role];
   const namePool = role === "dokter_umum" || role === "dokter_spesialis" || role === "dokter_gigi"
@@ -93,15 +97,15 @@ export function generateAgent(role: AgentRole, rng?: () => number): HospitalAgen
 
   const actualDept = spesialisasi ? SPESIALIS_MAP[spesialisasi] : rd.dept;
 
-  const lisensi = role.startsWith("dokter")
+  const lisensi = locale.staffLicence ? locale.staffLicence(role, rng) : role.startsWith("dokter")
     ? `STR-${String(Math.floor(rand() * 1000000)).padStart(6, "0")}`
     : role === "perawat" || role === "perawat_anestesi" || role === "bidan"
     ? `SIP-${String(Math.floor(rand() * 1000000)).padStart(6, "0")}`
     : `SKP-${String(Math.floor(rand() * 1000000)).padStart(6, "0")}`;
 
   return {
-    id: `${role.toUpperCase().slice(0, 4)}-${String(agentCounter).padStart(4, "0")}`,
-    nama: pickRandom(namePool, rng) + " " + pickRandom(LAST_NAMES, rng),
+    id: `${role.toUpperCase().slice(0, 4)}-${String(C().agent).padStart(4, "0")}`,
+    nama: locale.staffName ? locale.staffName(role, gender, rng) : pickRandom(namePool, rng) + " " + pickRandom(LAST_NAMES, rng),
     identity,
     role,
     spesialisasi: spesialisasi ?? null,
@@ -133,39 +137,41 @@ function repeatRoles(role: AgentRole, count: number): AgentRole[] {
 export function generateAgentPool(totalBeds: number = 133, rng?: () => number): AgentPool {
   const agents = new Map<string, HospitalAgent>();
 
-  const minStaff = (ratio: number, min: number) => Math.max(min, Math.round(totalBeds / ratio));
+  const staffing = getStaffing();
+  const n = (role: AgentRole) => staffing.headcount(role, totalBeds);
 
   const roles: AgentRole[] = [
-    ...repeatRoles("dokter_spesialis", minStaff(15, 8)),
-    ...repeatRoles("dokter_umum", minStaff(25, 5)),
-    ...repeatRoles("dokter_gigi", minStaff(150, 2)),
-    ...repeatRoles("perawat", minStaff(3, 20)),
-    ...repeatRoles("perawat_anestesi", minStaff(60, 2)),
-    ...repeatRoles("bidan", minStaff(30, 4)),
-    ...repeatRoles("apoteker", minStaff(40, 3)),
-    ...repeatRoles("asisten_apoteker", minStaff(30, 3)),
-    ...repeatRoles("radiografer", minStaff(50, 2)),
-    ...repeatRoles("analis_lab", minStaff(35, 3)),
-    ...repeatRoles("nutrisionis", minStaff(60, 2)),
-    ...repeatRoles("fisioterapis", minStaff(80, 2)),
-    ...repeatRoles("okupasi_terapis", minStaff(120, 1)),
-    ...repeatRoles("psikolog", minStaff(200, 1)),
-    ...repeatRoles("pekerja_sosial", minStaff(80, 2)),
-    ...repeatRoles("rekam_medis", minStaff(40, 3)),
-    ...repeatRoles("koder", minStaff(50, 2)),
-    ...repeatRoles("kasir", minStaff(80, 2)),
-    ...repeatRoles("staf_keuangan", minStaff(60, 2)),
-    ...repeatRoles("staf_inventaris", minStaff(80, 2)),
-    ...repeatRoles("petugas_kebersihan", minStaff(15, 4)),
-    ...repeatRoles("petugas_keamanan", minStaff(30, 3)),
-    ...repeatRoles("admin", minStaff(20, 4)),
-    ...repeatRoles("sopir_ambulans", minStaff(100, 2)),
+    ...repeatRoles("dokter_spesialis", n("dokter_spesialis")),
+    ...repeatRoles("dokter_umum", n("dokter_umum")),
+    ...repeatRoles("dokter_gigi", n("dokter_gigi")),
+    ...repeatRoles("perawat", n("perawat")),
+    ...repeatRoles("perawat_anestesi", n("perawat_anestesi")),
+    ...repeatRoles("bidan", n("bidan")),
+    ...repeatRoles("apoteker", n("apoteker")),
+    ...repeatRoles("asisten_apoteker", n("asisten_apoteker")),
+    ...repeatRoles("radiografer", n("radiografer")),
+    ...repeatRoles("analis_lab", n("analis_lab")),
+    ...repeatRoles("nutrisionis", n("nutrisionis")),
+    ...repeatRoles("fisioterapis", n("fisioterapis")),
+    ...repeatRoles("okupasi_terapis", n("okupasi_terapis")),
+    ...repeatRoles("psikolog", n("psikolog")),
+    ...repeatRoles("pekerja_sosial", n("pekerja_sosial")),
+    ...repeatRoles("rekam_medis", n("rekam_medis")),
+    ...repeatRoles("koder", n("koder")),
+    ...repeatRoles("kasir", n("kasir")),
+    ...repeatRoles("staf_keuangan", n("staf_keuangan")),
+    ...repeatRoles("staf_inventaris", n("staf_inventaris")),
+    ...repeatRoles("petugas_kebersihan", n("petugas_kebersihan")),
+    ...repeatRoles("petugas_keamanan", n("petugas_keamanan")),
+    ...repeatRoles("admin", n("admin")),
+    ...repeatRoles("sopir_ambulans", n("sopir_ambulans")),
   ];
 
   for (const role of roles) {
     const agent = generateAgent(role, rng);
     agents.set(agent.id, agent);
   }
+  assignRoster(agents);
 
   return { agents, assignments: new Map() };
 }

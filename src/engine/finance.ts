@@ -1,132 +1,42 @@
 import type { HospitalState } from "./state-store.js";
-import type { Clock } from "./clock.js";
+import { subStreamRng, streamId, type Clock } from "./clock.js";
 import { EventQueue } from "./event-queue.js";
 import type { Charge, Encounter, InsuranceClaim, Payment, RoomClass, PayerType, ClaimDenialReason } from "../patient/schema.js";
-import { appendCharge, ROOM_CLASS_MULTIPLIER, CHARGE_RATES } from "./charge-generator.js";
-import { lookupCbgTariff, inferSeverity } from "./ina-cbg.js";
+import { appendCharge } from "./charge-generator.js";
+import { getClaimLifecycle, getChargePolicy, getPayerAssigner } from "./billing/registry.js";
+import type { ClaimContext } from "./billing/contracts.js";
+import { selectPrivateTier } from "./billing/indonesia-claims.js";
 import { isBoundedStateEnabled } from "./config.js";
 import { PRIVATE_TIERS } from "../patient/schema.js";
 import { getPrimaryDiagnosis } from "./diagnosis-utils.js";
+import { getIncidentForEncounter } from "../referral/jr-provenance.js";
 
-/**
- * ADR-025: Expanded accident ICD code detection for Jasa Raharja eligibility.
- * Covers trauma, injury, poisoning, and external cause codes per ICD-10 chapters.
- */
-const ACCIDENT_ICD_CODES = new Set([
-  // Trauma (S00-S99) - head, neck, trunk, limb injuries
-  "S00", "S01", "S02", "S03", "S04", "S05", "S06", "S07", "S08", "S09",
-  "S10", "S11", "S12", "S13", "S14", "S15", "S16", "S17", "S18", "S19",
-  "S20", "S21", "S22", "S23", "S24", "S25", "S26", "S27", "S28", "S29",
-  "S30", "S31", "S32", "S33", "S34", "S35", "S36", "S37", "S38", "S39",
-  "S40", "S41", "S42", "S43", "S44", "S45", "S46", "S47", "S48", "S49",
-  "S50", "S51", "S52", "S53", "S54", "S55", "S56", "S57", "S58", "S59",
-  "S60", "S61", "S62", "S63", "S64", "S65", "S66", "S67", "S68", "S69",
-  "S70", "S71", "S72", "S73", "S74", "S75", "S76", "S77", "S78", "S79",
-  "S80", "S81", "S82", "S83", "S84", "S85", "S86", "S87", "S88", "S89",
-  "S90", "S91", "S92", "S93", "S94", "S95", "S96", "S97", "S98", "S99",
-  // Injury, poisoning & certain other consequences of external causes (T00-T98)
-  "T00", "T01", "T02", "T03", "T04", "T05", "T06", "T07", "T08", "T09",
-  "T10", "T11", "T12", "T13", "T14", "T15", "T16", "T17", "T18", "T19",
-  "T20", "T21", "T22", "T23", "T24", "T25", "T26", "T27", "T28", "T29",
-  "T30", "T31", "T32", "T33", "T34", "T35", "T36", "T37", "T38", "T39",
-  "T40", "T41", "T42", "T43", "T44", "T45", "T46", "T47", "T48", "T49",
-  "T50", "T51", "T52", "T53", "T54", "T55", "T56", "T57", "T58", "T59",
-  "T60", "T61", "T62", "T63", "T64", "T65", "T66", "T67", "T68", "T69",
-  "T70", "T71", "T72", "T73", "T74", "T75", "T76", "T77", "T78", "T79",
-  "T80", "T81", "T82", "T83", "T84", "T85", "T86", "T87", "T88", "T89",
-  "T90", "T91", "T92", "T93", "T94", "T95", "T96", "T97", "T98",
-]);
+export { P_TRAFFIC_GIVEN_INJURY, injuryMechanism, PAYER_MIX } from "./billing/indonesia-payer.js";
+export type { InjuryMechanism } from "./billing/indonesia-payer.js";
+
 const JR_TICK_CAP = 30 * 24 * 60; // 30-day Jasa Raharja treatment cap (in ticks / minutes)
 
 /** ADR-015 D2: one sim-day = 1440 ticks (1 tick = 1 sim-minute). */
 const TICKS_PER_SIM_DAY = 1440;
 
 /**
- * ADR-015 D5 (Epic IX Phase 2): payer mix table.
- * One PAYER_MIX draw at encounter creation (injected rng source), stored on
- * the encounter — never re-derived per-tick (D8 entity-creation rule).
- *
- * - Non-WNI patients → Self-pay (override, no roll)
- * - Accident ICD codes → Jasa Raharja (override, no roll)
- * - Everyone else rolls against PAYER_MIX:
- *     BPJS Kesehatan 82%, BPJS Ketenagakerjaan 8% (CBG-like path, billed
- *     identically to BPJS Kesehatan in wave 1 — JKK accident workflow is
- *     deferred, D10), Private Insurance 7%, Self-pay 3%.
- *
- * The dead PAYERS array from the original design (containing invalid values
- * like "Private Insurance A/B") is deleted.
- */
-export const PAYER_MIX: [PayerType, number][] = [
-  ["BPJS Kesehatan", 0.82],
-  ["BPJS Ketenagakerjaan", 0.08],
-  ["Private Insurance", 0.07],
-  ["Self-pay", 0.03],
-];
-
-function rollPayerMix(rng: number): PayerType {
-  // Bound check: last entry takes the remainder (guards float drift).
-  for (const [payer, share] of PAYER_MIX) {
-    if (rng < share) return payer;
-    rng -= share;
-  }
-  return PAYER_MIX[PAYER_MIX.length - 1][0];
-}
-
-/**
- * Assign payer at encounter start.
- * ADR-015 D5: `rngDraw` is an OPTIONAL one-shot rng source (inject
- * clock.rng from the calling handler). Without it the function is
- * deterministic and roll-free — existing callers that haven't been updated
- * still get the legacy default (BPJS Kesehatan for WNI non-accidents).
- * With it, the PAYER_MIX table is rolled ONCE at encounter creation.
+ * Assign payer at encounter start (ADR-015 D5). Epic X M10.2: the rules live in
+ * the active IPayerAssigner (Indonesia by default); at most ONE rng draw, taken
+ * from the injected `rngDraw` (clock.rng from the calling handler).
  */
 export function assignPayer(
-  patient: { diagnoses: { code: string; active: boolean }[]; identity?: { nationality?: string } },
+  patient: { id?: string; diagnoses: { code: string; active: boolean }[]; identity?: { nationality?: string }; injuryMechanism?: "traffic" | "other"; age?: number },
   rngDraw?: () => number,
+  worldSeed?: number,
 ): PayerType {
-  if (patient.identity?.nationality && patient.identity.nationality !== "WNI") {
-    return "Self-pay";
-  }
-  const primaryDiag = getPrimaryDiagnosis(patient);
-  if (primaryDiag && ACCIDENT_ICD_CODES.has(primaryDiag.code)) {
-    return "Jasa Raharja";
-  }
-  if (rngDraw) {
-    return rollPayerMix(rngDraw());
-  }
-  return "BPJS Kesehatan";
+  return getPayerAssigner().assign(
+    { id: patient.id, diagnoses: patient.diagnoses, nationality: patient.identity?.nationality, injuryMechanism: patient.injuryMechanism, age: patient.age },
+    rngDraw, worldSeed,
+  );
 }
 
-/**
- * ADR-015 D5: deterministic private-insurance tier selection (zero rng).
- * String-hash claim.id into PRIVATE_TIERS (0-2). This keeps the per-claim
- * draw count at exactly 1 (the adjudication roll), satisfying D8.
- */
-export function selectPrivateTier(claimId: string): number {
-  let h = 0;
-  for (let i = 0; i < claimId.length; i++) h = (h * 31 + claimId.charCodeAt(i)) | 0;
-  return Math.abs(h) % PRIVATE_TIERS.length;
-}
-
-/**
- * Generate a BPJS SEP (Surat Elegibilitas Peserta) number.
- * Format: SEP + timestamp + sequential (simplified).
- */
-function generateSepNumber(clock: Clock): string {
-  return `SEP-${clock.tick}-${Math.floor(clock.rng() * 9000) + 1000}`;
-}
-
-/**
- * Check if the claim's ICD codes match the INA-CBG tariff group.
- * Returns true if valid, false if mismatched.
- */
-function validateCbgCoding(enc: { id: string }, patient: { diagnoses: { code: string; active: boolean }[] } | undefined): boolean {
-  if (!patient) return false;
-  const primaryDx = patient.diagnoses.find(d => d.active) ?? patient.diagnoses[0];
-  if (!primaryDx) return false;
-  const cbgEntry = lookupCbgTariff(primaryDx.code);
-  return cbgEntry !== undefined;
-}
+/** Re-exported: moved to billing/indonesia-claims.ts (Epic X M10.2). */
+export { selectPrivateTier };
 
 const PAYERS = ["BPJS Kesehatan", "BPJS Ketenagakerjaan", "Private Insurance A", "Private Insurance B", "Self-pay"];
 
@@ -141,6 +51,7 @@ export const PROCEDURE_COSTS: Record<string, number> = {
 };
 
 export function billingHandler(state: HospitalState, clock: Clock, _queue: EventQueue): HospitalState {
+  const lifecycle = getClaimLifecycle();
   let newCharges = new Map(state.charges);
   const newClaims = new Map(state.insuranceClaims);
   const billedAdmin = new Set(Array.from(newCharges.values()).filter(c => c.category === "administration").map(c => c.encounterId));
@@ -182,7 +93,7 @@ export function billingHandler(state: HospitalState, clock: Clock, _queue: Event
       }
       const lastBilled = enc.lastRoomDayBilled ?? 0;
       if (targetDays <= lastBilled) continue;
-      const rate = Math.round(CHARGE_RATES.room * (ROOM_CLASS_MULTIPLIER[rc] ?? 1));
+      const rate = Math.round(getChargePolicy().baseRate("room") * getChargePolicy().roomClassMultiplier(rc));
       for (let day = lastBilled + 1; day <= targetDays; day++) {
         newCharges = appendCharge(newCharges, clock, enc.id, enc.patientId, "room",
           `Room (${rc}) - day ${day}`, rate, { code: rc, unitPrice: rate, quantity: 1 });
@@ -204,89 +115,57 @@ export function billingHandler(state: HospitalState, clock: Clock, _queue: Event
 
     const payer = enc.payer ?? "BPJS Kesehatan";
 
-    // BPJS / BPJS Ketenagakerjaan claims require coded chart before submission
     const patient = state.patients.get(enc.patientId);
     const chart = Array.from(state.medicalCharts.values()).find(c => c.encounterId === enc.id);
-    const chartStatus = chart?.status ?? "open";
-    const isCbgPayer = payer === "BPJS Kesehatan" || payer === "BPJS Ketenagakerjaan";
-    if (isCbgPayer && chartStatus !== "coded") {
-      continue;
-    }
-
-    // Compute severity from chart diagnoses (ADR-015 D4 — chart is the grouping
-    // truth source for both severity and tariff lookup)
-    const chartDxCodes = chart?.diagnoses.map(d => d.code) ?? [];
-    const { level: severity } = inferSeverity(chartDxCodes);
     const primaryDx = patient?.diagnoses.find(d => d.active) ?? patient?.diagnoses[0];
-    const cbgEntry = primaryDx ? lookupCbgTariff(primaryDx.code, severity) : undefined;
-
-    let totalCharges = total;
-    let coveredAmount: number;
-    let patientResponsibility: number;
-    let sepNumber: string | null = null;
-    let denialReason: ClaimDenialReason = null;
-    let privateTier: number | undefined;
-
-    if (isCbgPayer) {
-      // BPJS / Ketenagakerjaan: all-inclusive tariff per INA-CBG (wave 1: same path)
-      if (cbgEntry) {
-        totalCharges = cbgEntry.tariffIdr;
-        coveredAmount = cbgEntry.tariffIdr;
-        patientResponsibility = 0;
-        sepNumber = generateSepNumber(clock);
-      } else {
-        // ADR-015 D3: no longer a stillborn denied claim — submitted with
-        // denial deferred to the verification stage (invalid_principal_dx).
-        totalCharges = total;
-        coveredAmount = 0;
-        patientResponsibility = total;
-        denialReason = "mismatched_icd_cbg";
-      }
-    } else if (payer === "Jasa Raharja") {
-      // JR: full coverage for accident cases, capped at 30 days
-      const encounterDurationTicks = (enc.endTime && enc.startTime)
-        ? Math.round((enc.endTime - enc.startTime) / 60000)
-        : 0;
-      const jrCapRatio = encounterDurationTicks > JR_TICK_CAP
-        ? JR_TICK_CAP / encounterDurationTicks
-        : 1;
-      totalCharges = total;
-      coveredAmount = Math.round(total * jrCapRatio);
-      patientResponsibility = total - coveredAmount;
-      sepNumber = generateSepNumber(clock);
-    } else if (payer === "Self-pay") {
-      totalCharges = total;
-      coveredAmount = 0;
-      patientResponsibility = total;
-    } else {
-      // ADR-015 D5: private insurance — 3-tier table replaces the flat 70%.
-      // Tier is deterministic (string hash of claim id), zero rng (D8).
-      privateTier = selectPrivateTier(claimId);
-      const tier = PRIVATE_TIERS[privateTier] ?? PRIVATE_TIERS[0];
-      totalCharges = total;
-      coveredAmount = Math.round(total * tier.coverage);
-      patientResponsibility = total - coveredAmount;
-    }
+    // Epic X M10.2: country rules (coded-chart gate, tariff/severity, coverage
+    // math, payer reference) live behind IClaimLifecycle; the engine keeps
+    // scheduling and state.
+    const ctx: ClaimContext = {
+      claimId,
+      encounterId: enc.id,
+      patientId: enc.patientId,
+      payerType: payer,
+      tick: clock.tick,
+      totalCharges: total,
+      patientPrimaryDxCode: primaryDx?.code ?? null,
+      chartDiagnoses: chart?.diagnoses.map(d => ({ code: d.code, type: d.type })) ?? [],
+      inpatient: enc.type === "inpatient",
+      encounterDxCode: enc.primaryDiagnosis ?? null,
+      chartProcedureCount: chart?.procedures?.length ?? 0,
+      chartProcedureNames: chart?.procedures?.map(p => p.name) ?? [],
+      billedProcedureChargeCount: 0,
+      chartCoded: (chart?.status ?? "open") === "coded",
+      encounterDurationTicks: (enc.endTime && enc.startTime) ? Math.round((enc.endTime - enc.startTime) / 60000) : 0,
+      existingDenialCode: null,
+      coveredAmount: 0,
+    };
+    if (!lifecycle.canSubmit(ctx)) continue;
+    const draft = lifecycle.buildClaim(ctx, () => clock.rng());
 
     const claim: InsuranceClaim = {
       id: claimId,
       encounterId: enc.id,
       patientId: enc.patientId,
       payer,
-      sepNumber,
+      sepNumber: draft.payerReference,
       actualCost: total,
-      totalCharges,
-      coveredAmount,
-      patientResponsibility,
+      totalCharges: draft.billedAmount,
+      coveredAmount: draft.coveredAmount,
+      patientResponsibility: draft.patientResponsibility,
       // ADR-015 D3: every new claim enters the lifecycle at "submitted";
-      // Jasa Raharja (fully covered, no verifikator step) goes straight to
-      // paid — existing behavior.
-      status: denialReason && payer === "Jasa Raharja" ? "paid" : "submitted",
-      denialReason,
+      // payers that settle at creation (Jasa Raharja) are stamped resolved.
+      status: draft.initialStatus as InsuranceClaim["status"],
+      denialReason: (draft.deferredDenial?.code ?? null) as ClaimDenialReason,
       submittedAt: clock.hospitalTimeMs,
-      resolvedAt: payer === "Jasa Raharja" ? clock.hospitalTimeMs : null,
-      privateTier,
+      resolvedAt: draft.settledAtCreation ? clock.hospitalTimeMs : null,
+      privateTier: draft.tierIndex,
     };
+    // Epic IX M9.3: a Jasa Raharja claim is filed under its accident incident.
+    if (payer === "Jasa Raharja" && state._jrState) {
+      const incident = getIncidentForEncounter(state._jrState, enc.id);
+      if (incident) claim.incidentRef = incident.id;
+    }
     newClaims.set(claim.id, claim);
   }
 
@@ -294,10 +173,10 @@ export function billingHandler(state: HospitalState, clock: Clock, _queue: Event
   //    adjudicated. Runs every 15 ticks alongside adjudication; moves
   //    submitted → verifying (verifikator review). Pure state transition,
   //    zero rng draws. Bounded batch of 8 to avoid O(n) per-claim scans.
-  if (clock.tick > 0 && clock.tick % 15 === 0) {
+  if (clock.tick > 0 && clock.tick % lifecycle.verifyEveryTicks === 0) {
     let batch = 0;
     for (const [id, claim] of newClaims) {
-      if (batch >= 8) break;
+      if (batch >= lifecycle.batchSize) break;
       if (claim.status !== "submitted") continue;
       newClaims.set(id, { ...claim, status: "verifying" });
       batch++;
@@ -309,69 +188,37 @@ export function billingHandler(state: HospitalState, clock: Clock, _queue: Event
     // is a pure function of state (number of claims in "verifying").
     batch = 0;
     for (const [id, claim] of newClaims) {
-      if (batch >= 8) break;
+      if (batch >= lifecycle.batchSize) break;
       if (claim.status !== "verifying") continue;
 
-      let newStatus: InsuranceClaim["status"];
-      let denialReason: ClaimDenialReason = null;
-
-      // ADR-015 D3: causal denial checks (deterministic, chart-driven — no rng).
-      const enc = state.encounters.get(claim.encounterId);
+      // ADR-015 D3: causal denial checks (deterministic, chart-driven) and the
+      // single outcome roll live in the lifecycle (Epic X M10.2).
       const encChart = Array.from(state.medicalCharts.values()).find(c => c.encounterId === claim.encounterId);
-      const isCbgClaim = claim.payer === "BPJS Kesehatan" || claim.payer === "BPJS Ketenagakerjaan";
-
-      if (isCbgClaim) {
-        // invalid_principal_dx: billed CBG claim whose coded chart's primary
-        // dx has no tariff mapping (or the claim was born with the legacy
-        // mismatched_icd_cbg marker — surface it as the proper denial).
-        const chartPrimary = encChart?.diagnoses.find(d => d.type === "primary")
-          ?? encChart?.diagnoses[0];
-        const chartHasTariff = chartPrimary ? lookupCbgTariff(chartPrimary.code) !== undefined : false;
-        const chartDxHasTariff = encChart?.diagnoses.some(d => lookupCbgTariff(d.code) !== undefined) ?? false;
-        if (claim.denialReason === "mismatched_icd_cbg" || (chartHasTariff === false && chartDxHasTariff === false)) {
-          newStatus = "denied";
-          denialReason = "invalid_principal_dx";
-        } else {
-          // procedure_not_documented: a billed procedure charge with no
-          // corresponding chart procedure entry.
-          const procCharges = Array.from(newCharges.values()).filter(c =>
-            c.encounterId === claim.encounterId &&
-            (c.category === "surgery" || c.category === "dialysis" || c.category === "radiotherapy"));
-          const chartProcs = encChart?.procedures ?? [];
-          if (procCharges.length > 0 && chartProcs.length === 0) {
-            newStatus = "denied";
-            denialReason = "procedure_not_documented";
-          } else {
-            // ADR-015 D3/D6: coding-defect probability varies with chart
-            // completeness — fewer secondary diagnoses → higher chance the
-            // verifikator flags the resume medis as incomplete. Bounded
-            // deterministic function of chart state; ONE rng roll for the
-            // paid/returned/denied outcome (D8: 1 draw per transitioned claim).
-            const secondaryCount = encChart?.diagnoses.filter(d => d.type === "secondary").length ?? 0;
-            const defectProb = Math.min(0.25, 0.10 + Math.max(0, 2 - secondaryCount) * 0.05);
-            const roll = clock.rng();
-            if (roll < 1 - defectProb) {
-              newStatus = "paid";
-            } else {
-              // Split the defect probability: 2/3 returned-for-coding (auto
-              // resubmits when the chart is coded — existing loop below),
-              // 1/3 hard-denied missing_documents.
-              if (roll < 1 - defectProb * (1/3)) {
-                newStatus = "returned";
-                denialReason = "incomplete_coding";
-              } else {
-                newStatus = "denied";
-                denialReason = "missing_documents";
-              }
-            }
-          }
-        }
-      } else {
-        // Non-CBG payers (JR is already terminal at creation; private/
-        // self-pay settle on their coverage math): verifying passes
-        // straight to paid with no denial roll (zero extra rng draws).
-        newStatus = "paid";
-      }
+      const procCharges = Array.from(newCharges.values()).filter(c =>
+        c.encounterId === claim.encounterId &&
+        (c.category === "surgery" || c.category === "dialysis" || c.category === "radiotherapy"));
+      const claimEnc = state.encounters.get(claim.encounterId);
+      const outcome = lifecycle.verify({
+        claimId: claim.id,
+        encounterId: claim.encounterId,
+        patientId: claim.patientId,
+        payerType: claim.payer as PayerType,
+        tick: clock.tick,
+        totalCharges: claim.totalCharges,
+        patientPrimaryDxCode: null,
+        chartDiagnoses: encChart?.diagnoses.map(d => ({ code: d.code, type: d.type })) ?? [],
+        inpatient: claimEnc?.type === "inpatient",
+        encounterDxCode: claimEnc?.primaryDiagnosis ?? null,
+        chartProcedureCount: encChart?.procedures?.length ?? 0,
+        chartProcedureNames: encChart?.procedures?.map(p => p.name) ?? [],
+        billedProcedureChargeCount: procCharges.length,
+        chartCoded: encChart?.status === "coded",
+        encounterDurationTicks: 0,
+        existingDenialCode: claim.denialReason,
+        coveredAmount: claim.coveredAmount,
+      }, () => clock.rng());
+      const newStatus: InsuranceClaim["status"] = outcome.status;
+      const denialReason = (outcome.denial?.code ?? null) as ClaimDenialReason;
 
       newClaims.set(id, { ...claim, status: newStatus, denialReason, resolvedAt: clock.hospitalTimeMs });
       batch++;

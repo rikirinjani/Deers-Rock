@@ -13,10 +13,54 @@ export interface Patient {
   rhesus: Rhesus;
   allergies: string[];
   vitals: Vitals;
+  /**
+   * The patient's own healthy set point: vitals drift around it and are pulled
+   * back to it (vitals-model.ts). Copied from the generated vitals, so it adds
+   * no rng draw. Absent on patients from older snapshots (the handler then
+   * adopts their current vitals as the baseline).
+   */
+  baselineVitals?: Vitals;
   diagnoses: Diagnosis[];
   medications: Medication[];
   /** Epic VI M6.2: morgue ID if deceased; null if alive */
   morgueId: string | null;
+  /** Mechanism of a trauma injury when known (e.g. from a referral or a police report); otherwise derived per patient (finance.ts injuryMechanism). */
+  injuryMechanism?: "traffic" | "other";
+}
+
+/** Illness course on an encounter (illness-model.ts). Ticks are sim-minutes. */
+export interface IllnessState {
+  group: string;
+  grade: "mild" | "moderate" | "severe";
+  /** Tick the course started (encounter start). */
+  t0: number;
+  /** Current course level, 0..1.5 (1 = full acuity for the group at this grade). */
+  level: number;
+  /** Highest level of the current phase (1, or up to 1.5 after a complication). */
+  peak: number;
+  /** The course holds at `peak` until this tick, then decays. */
+  holdUntil: number;
+  /** Tick of the last course update (it advances every 10 ticks). */
+  at: number;
+  /** Last whole day (since t0) checked for a complication. */
+  day: number;
+  complications: number;
+}
+
+/** Treatments recorded at administration (treatment-effects.ts). */
+export interface TreatmentLedger {
+  /** Drug category → first dose tick and the tick its regimen ends. */
+  fx?: Record<string, { from: number; until: number }>;
+  /** Oxygen / CPAP / ventilator support, for the rest of the stay. */
+  o2?: { from: number; frac: number; rrFrac: number };
+}
+
+/** Minutes each risk-score vital has been continuously beyond its threshold. */
+export interface VitalsWatch {
+  /** [SpO2<90, SBP<90, HR>120, HR<50, temp>39, RR>24] */
+  run: number[];
+  /** Bit i set once run[i] has reached the sustained threshold. */
+  flags: number;
 }
 
 export type BloodType = "A" | "B" | "AB" | "O";
@@ -47,7 +91,9 @@ export interface Medication {
   route: string;
 }
 
-export type PayerType = "BPJS Kesehatan" | "BPJS Ketenagakerjaan" | "Jasa Raharja" | "Private Insurance" | "Self-pay";
+export type PayerType = "BPJS Kesehatan" | "BPJS Ketenagakerjaan" | "Jasa Raharja" | "Private Insurance" | "Self-pay"
+  // Epic X M10.3 (US adapter)
+  | "Medicare" | "Medicaid" | "TRICARE" | "VA";
 
 export interface Encounter {
   id: string;
@@ -71,6 +117,18 @@ export interface Encounter {
    *    reason for the visit, not the chronic problem list.
    */
   primaryDiagnosis?: string;
+  /**
+   * P-002 clinical vitals model (engine-internal; absent when DR_CLINICAL_VITALS=0
+   * and on encounters from older snapshots, in which case vitals simply
+   * fluctuate around the patient's baseline). Optional and additive: consumers
+   * that ignore them see no change in any existing field.
+   *  - `_illness`: diagnosis group, grade and the course level (illness-model.ts)
+   *  - `_treat`: treatments recorded when they were administered (treatment-effects.ts)
+   *  - `_watch`: minutes of sustained abnormal vitals, for the mortality-risk score
+   */
+  _illness?: IllnessState;
+  _treat?: TreatmentLedger;
+  _watch?: VitalsWatch;
   /**
    * Issue #5 (Oracle rework, F1): discharge-time severity snapshot, written
    * ONCE by the engine at the moment the encounter closes (markov.ts /
@@ -253,7 +311,7 @@ export interface MedicalChart {
 // ADR-015 D1/D7: "dialysis" and "radiotherapy" added (additive union growth —
 // previously fully-simulated departments that billed zero; no consumer switches
 // exhaustively on this union, grouping is by string).
-export type ChargeCategory = "lab" | "radiology" | "pharmacy" | "surgery" | "room" | "consult" | "emergency" | "respiratory" | "supply" | "administration" | "dialysis" | "radiotherapy";
+export type ChargeCategory = "lab" | "radiology" | "pharmacy" | "surgery" | "room" | "consult" | "emergency" | "respiratory" | "supply" | "administration" | "dialysis" | "radiotherapy" | "ambulance";
 
 export interface Charge {
   id: string;
@@ -273,7 +331,9 @@ export interface Charge {
   quantity?: number;
 }
 
-export type ClaimDenialReason = "incomplete_coding" | "missing_documents" | "mismatched_icd_cbg" | "invalid_sep" | "coverage_expired" | "invalid_principal_dx" | "procedure_not_documented" | null;
+export type ClaimDenialReason = "incomplete_coding" | "missing_documents" | "mismatched_icd_cbg" | "invalid_sep" | "coverage_expired" | "invalid_principal_dx" | "procedure_not_documented"
+  // Epic X M10.3 (US adapter)
+  | "prior_auth_missing" | "medical_necessity" | "out_of_network" | "coverage_inactive" | null;
 
 /**
  * ADR-015 D3 (Epic IX Phase 2): private-insurance tier data table.
@@ -313,6 +373,8 @@ export interface InsuranceClaim {
    */
   status: "submitted" | "verifying" | "adjudicated" | "paid" | "denied" | "returned";
   denialReason: ClaimDenialReason;
+  /** Epic IX M9.3: Jasa Raharja incident (JRINC-*) this claim is filed under. */
+  incidentRef?: string;
   submittedAt: number;
   resolvedAt: number | null;
   /**

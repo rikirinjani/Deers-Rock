@@ -1,6 +1,7 @@
 import type { HospitalState } from "./state-store.js";
 import type { Clock } from "./clock.js";
 import { EventQueue } from "./event-queue.js";
+import { C } from "./world-counters.js";
 
 export interface BiomedEquipment {
   id: string; name: string; category: string;
@@ -45,8 +46,7 @@ const EQUIPMENT_TEMPLATES: { name: string; category: string; interval: number; l
   { name: "Phototherapy unit", category: "NICU", interval: 96, lifetime: 2500 },
 ];
 
-let maintCounter = 0;
-export function resetBiomedCounter(): void { maintCounter = 0; }
+export function resetBiomedCounter(): void { C().biomed = 0; }
 
 export function initBiomedState(rng?: () => number): BiomedState {
   const rand = rng ?? Math.random;
@@ -79,18 +79,18 @@ export function biomedHandler(state: HospitalState, clock: Clock, _queue: EventQ
   for (const [ei, e] of newEquip.entries()) {
     if (e.status === "operational" && clock.tick >= e.nextMaintenanceTick) {
       newEquip[ei] = { ...e, status: "under_maintenance" };
-      maintCounter++;
+      C().biomed++;
       newMaint.push({
-        id: `MAINT-${maintCounter}`, equipmentId: e.id, equipmentName: e.name,
+        id: `MAINT-${C().biomed}`, equipmentId: e.id, equipmentName: e.name,
         type: "preventive", tick: clock.tick, status: "in_progress",
         findings: null, engineerId,
       });
     }
     if (e.status === "broken" && clock.rng() > 0.8) {
       newEquip[ei] = { ...e, status: "under_maintenance" };
-      maintCounter++;
+      C().biomed++;
       newMaint.push({
-        id: `MAINT-${maintCounter}`, equipmentId: e.id, equipmentName: e.name,
+        id: `MAINT-${C().biomed}`, equipmentId: e.id, equipmentName: e.name,
         type: "corrective", tick: clock.tick, status: "in_progress",
         findings: "Repair in progress", engineerId,
       });

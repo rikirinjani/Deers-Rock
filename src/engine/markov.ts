@@ -2,7 +2,7 @@ import type { HospitalState, MorgueRecord } from "./state-store.js";
 import type { Clock } from "./clock.js";
 import { EventQueue } from "./event-queue.js";
 import { generatePatient } from "../patient/generator.js";
-import type { Patient } from "../patient/schema.js";
+import type { Patient, Encounter, Bed } from "../patient/schema.js";
 import { getEventSummary } from "./calendar.js";
 import { getPrimaryDiagnosis } from "./diagnosis-utils.js";
 import { assessMortalityRisk, mapIcdToTerminalEvent } from "./clinical-knowledge.js";
@@ -14,6 +14,11 @@ import type { HospitalAgent } from "../agent/types.js";
 import { recordDischargePlan } from "./discharge-planning.js";
 import { recordConsumption } from "./dept-consumption.js";
 import { registerBody } from "./kamar-jenazah.js";
+import { driftVitals } from "./vitals-model.js";
+import { assignIllness, stepIllness, targetFor, updateWatch, sustainedFlags } from "./clinical-vitals.js";
+import { isClinicalVitalsEnabled } from "./config.js";
+import { getStayOutcomes } from "../locale/registry.js";
+import { scenarioDemandStep } from "./scenario-demand.js";
 
 /**
  * Phase D: deterministic principal-diagnosis selection for an encounter.
@@ -54,7 +59,96 @@ const SPECIALTY_TO_WARD: Record<string, string> = {
 
 export type StateHandler = (state: HospitalState, clock: Clock, queue: EventQueue) => HospitalState;
 
+/**
+ * Place one patient in one bed: bed stamp, inpatient encounter, attending and nurse
+ * assignment, scheduled discharge. Extracted unchanged from admissionHandler (Epic XII 12.1)
+ * so the scenario path can reuse it. Mutates newBeds and newEncounters (the caller's copies).
+ * Draw order is unchanged: payer, then stay length. The scenario path passes both in
+ * (`ov`), pre-drawn from the demand stream, so the layout can not shift them.
+ */
+export function admitPatientToBed(
+  state: HospitalState, newBeds: Map<string, Bed>, newEncounters: Map<string, Encounter>,
+  patient: Patient, freeBed: Bed, targetSpecialty: string | undefined,
+  clock: Clock, queue: EventQueue,
+  ov?: { payer?: ReturnType<typeof assignPayer>; dischargeDelay?: number },
+): void {
+  newBeds.set(freeBed.id, { ...freeBed, patientId: patient.id });
+
+  const encounter = {
+    id: `ENC-${clock.tick}-${patient.id}`,
+    patientId: patient.id,
+    type: "inpatient" as const,
+    startTime: clock.hospitalTimeMs,
+    endTime: null as number | null,
+    status: "active" as const,
+    payer: ov?.payer ?? assignPayer(patient, clock.rng, clock.rngSeed),
+    primaryDiagnosis: selectPrimaryDiagnosisCode(patient),
+    // ADR-015 D2: stamp the room class ONCE at bed assignment. Per-day room
+    // billing (finance.ts) reads this stamp; absent on outpatient/ED
+    // encounters, which gates them out of room charges. No rng.
+    roomClassAtAdmission: freeBed.roomClass,
+  };
+  newEncounters.set(encounter.id, encounter);
+
+  // Epic VI M6.1: Assign attending doctor based on specialty
+  const agentState = (state as unknown as { _agentState?: { pool: { agents: Map<string, HospitalAgent>; assignments: Map<string, string> } } })._agentState;
+  if (agentState) {
+    const dept = targetSpecialty ? (targetSpecialty === "pulmonology" ? "PARU" : targetSpecialty === "pediatrics" ? "ANAK" : targetSpecialty === "obgyn" ? "OBGYN" : targetSpecialty === "neurology" ? "SARAF" : targetSpecialty === "cardiology" ? "JANTUNG" : "PENYAKIT_DALAM") : "DOKTER";
+    // The attending specialist (DPJP) is responsible on call, so is assigned
+    // by department whatever the roster says; with no fit specialist, the
+    // on-duty GP (dokter jaga) takes the admission (2026-10-27 roster).
+    const fit = (a: HospitalAgent) => a.status.kesehatan !== "sakit_berat" && a.status.kesehatan !== "sakit_ringan";
+    const byLoad = (a: HospitalAgent, b: HospitalAgent) => {
+      const countA = Array.from(agentState.pool.assignments.values()).filter(v => v === a.id).length;
+      const countB = Array.from(agentState.pool.assignments.values()).filter(v => v === b.id).length;
+      return countA - countB;
+    };
+    let candidates = Array.from(agentState.pool.agents.values())
+      .filter(a => a.department === dept && fit(a) && (a.role === "dokter_spesialis" || a.status.inShift))
+      .sort(byLoad);
+    if (candidates.length === 0) {
+      candidates = Array.from(agentState.pool.agents.values())
+        .filter(a => a.role === "dokter_umum" && a.status.inShift && fit(a))
+        .sort(byLoad);
+    }
+    if (candidates.length > 0) {
+      agentState.pool.assignments.set(encounter.id, candidates[0]!.id);
+    }
+    // Assign a nurse
+    const nurseCandidates = Array.from(agentState.pool.agents.values())
+      .filter(a => a.department === "KEPERAWATAN" && a.status.inShift && a.status.kesehatan !== "sakit_berat" && a.status.kesehatan !== "sakit_ringan")
+      .sort((a, b) => {
+        const countA = Array.from(agentState.pool.assignments.values()).filter(v => v === a.id).length;
+        const countB = Array.from(agentState.pool.assignments.values()).filter(v => v === b.id).length;
+        return countA - countB;
+      });
+    if (nurseCandidates.length > 0) {
+      const nurseId = nurseCandidates[0]!.id;
+      const nurseAssignKey = `ENC-NURSE-${encounter.id}`;
+      agentState.pool.assignments.set(nurseAssignKey, nurseId);
+    }
+  }
+
+  // Locale stay model (Indonesian default: 3-7 days uniform, avg 5; one RNG draw either way)
+  const dischargeDelay = ov?.dischargeDelay ?? getStayOutcomes().dischargeDelayMinutes(encounter.primaryDiagnosis, clock.rng());
+  queue.schedule("discharge", clock.tick + dischargeDelay, { patientId: patient.id, encounterId: encounter.id, bedId: freeBed.id });
+}
+
+/** Specialty of a patient's primary diagnosis (scenario path helper; same mapping as the default path). */
+export function specialtyOf(patient: Patient): string | undefined {
+  const d = getPrimaryDiagnosis(patient);
+  return d ? mapIcdToSpecialty(d.code) : undefined;
+}
+
+/** Ward the default rule prefers for this patient, if any (scenario path helper). */
+export function specialtyWardFor(patient: Patient): string | undefined {
+  const sp = specialtyOf(patient);
+  return sp ? SPECIALTY_TO_WARD[sp] : undefined;
+}
+
 export function admissionHandler(state: HospitalState, clock: Clock, queue: EventQueue): HospitalState {
+  // Epic XII 12.1: scenario path only. Without state._demand this line does nothing and the default path below is unchanged.
+  if (state._demand) return scenarioDemandStep(state, clock, queue);
   const availableBeds = Array.from(state.beds.values()).filter(b => b.patientId === null);
   const occupancyRate = 1 - (availableBeds.length / state.beds.size);
 
@@ -63,6 +157,19 @@ export function admissionHandler(state: HospitalState, clock: Clock, queue: Even
   const surge = eventCtx.totalMultiplier > 1.3 || scenarioEff.surgeMultiplier > 1.5;
   if (occupancyRate >= 0.85 && !surge && clock.rng() > 0.3) {
     return state;
+  }
+  // clinical-v2 (V4): inpatient arrivals are a per-minute Bernoulli process instead of "at least one
+  // admission every tick", which pinned occupancy near 100%. 0.0033 x mean batch 4 = ~19 admissions/day,
+  // i.e. ~70% occupancy for 131 beds at a 4.8 d stay (Kemenkes example BOR 70%).
+  // Surges scale the arrival probability by the surge multiplier instead of bypassing the gate: the bypass
+  // admitted every minute on 11-17% of ticks and produced ~30 admissions/day (BOR ~90%).
+  // DR_ADMISSION_PROB overrides the base probability; DR_ADMISSION_PROB=1 restores the old always-admit behaviour.
+  {
+    const envProb = process.env.DR_ADMISSION_PROB;
+    const base = envProb !== undefined && envProb !== "" && Number.isFinite(Number(envProb)) ? Number(envProb) : 0.0033;
+    const surgeFactor = surge ? Math.max(1, eventCtx.totalMultiplier, scenarioEff.surgeMultiplier) : 1;
+    const p = Math.min(1, base * surgeFactor);
+    if (p < 1 && clock.rng() >= p) return state;
   }
   if (surge) {
     const extraBeds = Math.floor(availableBeds.length * (scenarioEff.surgeMultiplier > 2 ? 0.2 : 0.1));
@@ -116,58 +223,23 @@ export function admissionHandler(state: HospitalState, clock: Clock, queue: Even
     if (!freeBed) freeBed = Array.from(newBeds.values()).find(b => b.patientId === null);
     if (!freeBed) break;
 
-    newBeds.set(freeBed.id, { ...freeBed, patientId: patient.id });
-
-    const encounter = {
-      id: `ENC-${clock.tick}-${patient.id}`,
-      patientId: patient.id,
-      type: "inpatient" as const,
-      startTime: clock.hospitalTimeMs,
-      endTime: null as number | null,
-      status: "active" as const,
-      payer: assignPayer(patient, clock.rng),
-      primaryDiagnosis: selectPrimaryDiagnosisCode(patient),
-      // ADR-015 D2: stamp the room class ONCE at bed assignment. Per-day room
-      // billing (finance.ts) reads this stamp; absent on outpatient/ED
-      // encounters, which gates them out of room charges. No rng.
-      roomClassAtAdmission: freeBed.roomClass,
-    };
-    newEncounters.set(encounter.id, encounter);
-
-    // Epic VI M6.1: Assign attending doctor based on specialty
-    const agentState = (state as unknown as { _agentState?: { pool: { agents: Map<string, HospitalAgent>; assignments: Map<string, string> } } })._agentState;
-    if (agentState) {
-      const dept = targetSpecialty ? (targetSpecialty === "pulmonology" ? "PARU" : targetSpecialty === "pediatrics" ? "ANAK" : targetSpecialty === "obgyn" ? "OBGYN" : targetSpecialty === "neurology" ? "SARAF" : targetSpecialty === "cardiology" ? "JANTUNG" : "PENYAKIT_DALAM") : "DOKTER";
-      const candidates = Array.from(agentState.pool.agents.values())
-        .filter(a => a.department === dept && a.status.inShift && a.status.kesehatan !== "sakit_berat" && a.status.kesehatan !== "sakit_ringan")
-        .sort((a, b) => {
-          const countA = Array.from(agentState.pool.assignments.values()).filter(v => v === a.id).length;
-          const countB = Array.from(agentState.pool.assignments.values()).filter(v => v === b.id).length;
-          return countA - countB;
-        });
-      if (candidates.length > 0) {
-        agentState.pool.assignments.set(encounter.id, candidates[0]!.id);
-      }
-      // Assign a nurse
-      const nurseCandidates = Array.from(agentState.pool.agents.values())
-        .filter(a => a.department === "KEPERAWATAN" && a.status.inShift && a.status.kesehatan !== "sakit_berat" && a.status.kesehatan !== "sakit_ringan")
-        .sort((a, b) => {
-          const countA = Array.from(agentState.pool.assignments.values()).filter(v => v === a.id).length;
-          const countB = Array.from(agentState.pool.assignments.values()).filter(v => v === b.id).length;
-          return countA - countB;
-        });
-      if (nurseCandidates.length > 0) {
-        const nurseId = nurseCandidates[0]!.id;
-        const nurseAssignKey = `ENC-NURSE-${encounter.id}`;
-        agentState.pool.assignments.set(nurseAssignKey, nurseId);
-      }
-    }
-
-    const dischargeDelay = 4320 + Math.floor(clock.rng() * 5760);  // 3-7 days (avg 5)
-    queue.schedule("discharge", clock.tick + dischargeDelay, { patientId: patient.id, encounterId: encounter.id, bedId: freeBed.id });
+    admitPatientToBed(state, newBeds, newEncounters, patient, freeBed, targetSpecialty, clock, queue);
   }
 
   return { ...state, beds: newBeds, encounters: newEncounters };
+}
+
+/**
+ * Probability that an inpatient discharge is a death, by risk tier (clinical-v2).
+ * The old flat 0.02 for the low tier produced ~60% of all deaths regardless of illness and a
+ * ~20 permille floor. The low tier now scales with age and comorbidity; the upper tiers are lower.
+ * These are model parameters calibrated toward the (unconfirmed) 25-45 permille reference range,
+ * NOT measured values; see docs/research/calibration-evidence-2026-11-02.md.
+ */
+export function inpatientDeathProbability(risk: "low" | "moderate" | "high", age: number, nDiagnoses: number): number {
+  if (risk === "high") return 0.25;
+  if (risk === "moderate") return 0.06;
+  return 0.004 + (age > 75 ? 0.006 : age > 60 ? 0.003 : 0) + (nDiagnoses >= 2 ? 0.002 : 0);
 }
 
 export function dischargeScheduledPatients(state: HospitalState, clock: Clock, scheduled: { patientId?: string; encounterId?: string }[]): HospitalState {
@@ -184,9 +256,15 @@ export function dischargeScheduledPatients(state: HospitalState, clock: Clock, s
     if (!toDischarge || toDischarge.status !== "active") continue;
 
     const patient = state.patients.get(toDischarge.patientId);
-    const mortality = patient ? assessMortalityRisk(patient.age, patient.vitals, patient.diagnoses) : { score: 0, risk: "low" as const, factors: [] as string[] };
+    // P-002 D1: under the clinical model the vitals terms of the risk score use what was
+    // SUSTAINED during the stay (>= 30 min), not the vitals of the discharge minute.
+    const mortality = patient ? assessMortalityRisk(patient.age, patient.vitals, patient.diagnoses, isClinicalVitalsEnabled() ? sustainedFlags(toDischarge) : undefined) : { score: 0, risk: "low" as const, factors: [] as string[] };
     const scenarioEff = getScenarioEffects(state._scenario ?? { active: null, history: [], cooldownTicks: 0 });
-    const deathRoll = mortality.risk === "high" ? 0.35 : mortality.risk === "moderate" ? 0.1 : 0.02;
+    const deathRoll = getStayOutcomes().deathProbability(
+      toDischarge.primaryDiagnosis ?? "UNKNOWN",
+      inpatientDeathProbability(mortality.risk, patient?.age ?? 0, patient?.diagnoses.length ?? 0),
+      mortality.risk,
+    );
     const dies = clock.rng() < (deathRoll + scenarioEff.mortalityBoost);
 
     if (dies && patient) {
@@ -224,7 +302,7 @@ export function dischargeScheduledPatients(state: HospitalState, clock: Clock, s
 
     // Epic VI M6.2: Rujuk balik — ONLY for living patients with chronic conditions
     if (!dies) {
-      recordDischargePlan(state, toDischarge, clock.tick);
+      recordDischargePlan(state, toDischarge, clock.tick, clock.rng);
     }
 
     // Epic VI M6.3: Record department consumption for charged items
@@ -265,24 +343,44 @@ export function newPatientHandler(state: HospitalState, clock: Clock, _queue: Ev
 }
 
 export function vitalsUpdateHandler(state: HospitalState, clock: Clock, _queue: EventQueue): HospitalState {
+  const clinical = isClinicalVitalsEnabled();
   const newPatients = new Map(state.patients);
-  for (const [id, patient] of newPatients) {
-    const drift = () => Math.floor(clock.rng() * 6) - 3;
-    const tempDrift = (clock.rng() * 0.4) - 0.2;
-    newPatients.set(id, {
-      ...patient,
-      vitals: {
-        heartRate: Math.max(50, Math.min(120, patient.vitals.heartRate + drift())),
-        bloodPressureSystolic: Math.max(90, Math.min(180, patient.vitals.bloodPressureSystolic + drift() * 2)),
-        bloodPressureDiastolic: Math.max(60, Math.min(120, patient.vitals.bloodPressureDiastolic + drift())),
-        temperature: Math.max(35, Math.min(39.5, +(patient.vitals.temperature + tempDrift).toFixed(1))),
-        oxygenSaturation: Math.max(90, Math.min(100, patient.vitals.oxygenSaturation + drift())),
-        respiratoryRate: Math.max(10, Math.min(30, patient.vitals.respiratoryRate + drift())),
-        painLevel: Math.max(0, Math.min(10, patient.vitals.painLevel + (clock.rng() > 0.5 ? 1 : -1))),
-      },
-    });
+  let encounters = state.encounters;
+
+  // P-002: an admitted patient's vitals are pulled toward the set point implied
+  // by their illness and treatment, not toward the healthy baseline. ED and
+  // clinic visits last minutes by design, so only inpatient admissions get an
+  // illness. DR_CLINICAL_VITALS=0 skips all of this (the vitals-v1 behaviour).
+  let admitted: Map<string, Encounter> | null = null;
+  if (clinical) {
+    admitted = new Map();
+    for (const e of state.encounters.values()) {
+      if (e.status !== "active" || e.type !== "inpatient") continue;
+      const cur = admitted.get(e.patientId);
+      if (!cur || e.startTime > cur.startTime) admitted.set(e.patientId, e);
+    }
   }
-  return { ...state, patients: newPatients };
+
+  for (const [id, patient] of newPatients) {
+    // Mean-reverting drift around the patient's own baseline (vitals-model.ts).
+    // Patients without a baseline (older snapshots, hand-built fixtures) adopt
+    // their current vitals as it.
+    const baseline = patient.baselineVitals ?? patient.vitals;
+    const enc = admitted?.get(id);
+    if (!enc) {
+      newPatients.set(id, { ...patient, baselineVitals: baseline, vitals: driftVitals(patient.vitals, baseline, clock.rng, clinical) });
+      continue;
+    }
+    let next = stepIllness(assignIllness(enc, patient, clock.rngSeed, clock.tick), clock.rngSeed, clock.tick);
+    const vitals = driftVitals(patient.vitals, targetFor(baseline, next, clock.tick), clock.rng, true);
+    next = updateWatch(next, vitals);
+    if (next !== enc) {
+      if (encounters === state.encounters) encounters = new Map(encounters);
+      encounters.set(next.id, next);
+    }
+    newPatients.set(id, { ...patient, baselineVitals: baseline, vitals });
+  }
+  return encounters === state.encounters ? { ...state, patients: newPatients } : { ...state, patients: newPatients, encounters };
 }
 
 function getLastDischargeTick(state: HospitalState, patientId: string): number {

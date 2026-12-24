@@ -3,6 +3,7 @@ import type { Clock } from "./clock.js";
 import { EventQueue } from "./event-queue.js";
 import { tickToDate, formatCalendarDate } from "./calendar.js";
 import { ICD_PROTOCOLS, assessMortalityRisk, ESCALATION_TRIGGERS } from "./clinical-knowledge.js";
+import { C } from "./world-counters.js";
 
 export interface MmTimelineEvent {
   tick: number;
@@ -38,8 +39,7 @@ export interface MmConference {
   overallRecommendations: string[];
 }
 
-let conferenceIdCounter = 0;
-export function resetMmConferenceCounter(): void { conferenceIdCounter = 0; }
+export function resetMmConferenceCounter(): void { C().mmConference = 0; }
 
 function assessPreventability(
   morgueRecord: MorgueRecord,
@@ -107,7 +107,7 @@ export function runMmConference(
   if (newDeaths.length === 0) {
     return {
       state: { ...state, _mmLastConferenceTick: clock.tick, _mmConferences: state._mmConferences ?? [] },
-      conference: { id: ++conferenceIdCounter, heldAtTick: clock.tick, date: formatCalendarDate(date), totalDeathsSinceLast: 0, reviewedCases: [], topPreventable: [], overallRecommendations: [] },
+      conference: { id: ++C().mmConference, heldAtTick: clock.tick, date: formatCalendarDate(date), totalDeathsSinceLast: 0, reviewedCases: [], topPreventable: [], overallRecommendations: [] },
     };
   }
 
@@ -162,7 +162,7 @@ export function runMmConference(
   const overallRecommendations = Array.from(allRecs).slice(0, 5);
 
   const conference: MmConference = {
-    id: ++conferenceIdCounter,
+    id: ++C().mmConference,
     heldAtTick: clock.tick,
     date: formatCalendarDate(date),
     totalDeathsSinceLast: newDeaths.length,
