@@ -225,7 +225,7 @@ Quality-of-life improvements for developers and operators.
 - [x] `getDeteriorationRate` already counts deceased as deteriorated (verified)
 - [ ] Split `HospitalState` into sub-states for maintainability (long-term) — deferred. Audited 2026-10-26: ~60 flat fields, ~25 `_` sub-states reached via casts, hand-written serializers (L, needs an ADR)
 - [ ] Results that can vary by run, date or Node version (search 2026-12-25; seeded new worlds and the five gate hashes are not affected):
-  - Unseeded fallback for missing infection-control / equipment state: `src/engine/journal.ts` (restore of old snapshots), `ipc.ts`, `biomedical-engineering.ts`, `src/api/rest.ts`
+  - [x] Old snapshots without infection-control / equipment state: the missing part is now derived from the snapshot's seed (`restoreRng` in `src/engine/clock.ts`), so every restore gives the same state. Only a live world started without a seed is still random, on purpose
   - `src/engine/fhir-export.ts` uses today's date for birth and record dates
   - `packages/adapter-indonesia` and `packages/adapter-us` build IDs from `Math.random` / `Date.now`; `packages/adapter-khanza` uses today's date (`accounting.ts`, `transformer.ts`) and an unseeded disaster type in its benchmark
   - Low risk: `Math.pow` in `illness-model.ts`, `localeCompare` for report order in `encounter-insights.ts`, `DR_ADMISSION_RATE` read from the environment in `markov.ts`

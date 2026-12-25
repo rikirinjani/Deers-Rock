@@ -17,6 +17,7 @@ import { initPathoState } from "../engine/pathology.js";
 import { initCssdState } from "../engine/cssd.js";
 import { initBiomedState } from "../engine/biomedical-engineering.js";
 import { initIpcState } from "../engine/ipc.js";
+import { restoreRng } from "../engine/clock.js";
 import { initNutritionState } from "../engine/clinical-nutrition.js";
 import { initRtState } from "../engine/radiotherapy.js";
 import { initDialysisState } from "../engine/dialysis.js";
@@ -464,7 +465,7 @@ export function apiRoutes(req: http.IncomingMessage, res: http.ServerResponse, w
     return true;
   }
   if (p === "/api/biomedical") {
-    const biomed = w.state._biomed ?? initBiomedState();
+    const biomed = w.state._biomed ?? initBiomedState(restoreRng(w.clock.rngSeed, "biomed"));
     const operational = biomed.equipment.filter(e => e.status === "operational").length;
     const maint = biomed.equipment.filter(e => e.status === "under_maintenance").length;
     const broken = biomed.equipment.filter(e => e.status === "broken").length;
@@ -472,7 +473,7 @@ export function apiRoutes(req: http.IncomingMessage, res: http.ServerResponse, w
     return true;
   }
   if (p === "/api/ipc") {
-    const ipc = w.state._ipc ?? initIpcState();
+    const ipc = w.state._ipc ?? initIpcState(restoreRng(w.clock.rngSeed, "ipc"));
     json(res, { cases: ipc.cases.slice(-20).reverse(), handHygieneCompliance: ipc.handHygieneCompliance, isolationBedsInUse: ipc.isolationBedsInUse });
     return true;
   }

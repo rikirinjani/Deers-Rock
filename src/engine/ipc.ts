@@ -1,5 +1,5 @@
 import type { HospitalState } from "./state-store.js";
-import type { Clock } from "./clock.js";
+import { restoreRng, type Clock } from "./clock.js";
 import { EventQueue } from "./event-queue.js";
 import { C } from "./world-counters.js";
 
@@ -25,13 +25,14 @@ const OUTBREAK_ORGANISMS = ["MRSA", "VRE", "CRE", "ESBL", "C. difficile", "Carba
 
 export function resetIpcCounter(): void { C().ipc = 0; }
 
+/** Without `rng` the values are random: only a live world created without a seed does that (state-store.ts). */
 export function initIpcState(rng?: () => number): IpcState {
   const rand = rng ?? Math.random;
   return { cases: [], handHygieneCompliance: 70 + Math.floor(rand() * 20), isolationBedsInUse: 0 };
 }
 
 export function ipcHandler(state: HospitalState, clock: Clock, _queue: EventQueue): HospitalState {
-  const ipc = state._ipc ?? initIpcState();
+  const ipc = state._ipc ?? initIpcState(restoreRng(clock.rngSeed, "ipc"));
   const newCases = [...ipc.cases];
 
   let ipcNurseId: string | null = null;

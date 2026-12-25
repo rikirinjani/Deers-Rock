@@ -11,6 +11,7 @@ import { initPathoState } from "./pathology.js";
 import { initCssdState } from "./cssd.js";
 import { initBiomedState } from "./biomedical-engineering.js";
 import { initIpcState } from "./ipc.js";
+import { restoreRng } from "./clock.js";
 import { initNutritionState } from "./clinical-nutrition.js";
 import { initRtState } from "./radiotherapy.js";
 import { initDialysisState } from "./dialysis.js";
@@ -534,8 +535,8 @@ function deserializeState(json: string): HospitalState {
     _microbiology: d.micro ? { orders: arrToMap(d.micro.orders ?? []) } : initMicroState(),
     _pathology: d.patho ? { orders: arrToMap(d.patho.orders ?? []) } : initPathoState(),
     _cssd: d.cssd ?? initCssdState(),
-    _biomed: d.biomed ?? initBiomedState(),
-    _ipc: d.ipc ?? initIpcState(),
+    _biomed: d.biomed ?? initBiomedState(restoreRng(d.rngSeed, "biomed")),
+    _ipc: d.ipc ?? initIpcState(restoreRng(d.rngSeed, "ipc")),
     _clinicalNutrition: d.nut ?? initNutritionState(),
     _radiotherapy: d.rt ?? initRtState(),
     _dialysis: d.dialysis ?? initDialysisState(),

@@ -3,11 +3,15 @@ import type { Clock } from "./clock.js";
 import { EventQueue } from "./event-queue.js";
 import type { MedicalChart, SurgeryOrder } from "../patient/schema.js";
 import { getProceduresForDiagnosis } from "./ina-cbg.js";
+import { withChartProcedure } from "./surgery.js";
 import {
   validateIcdCode, assignDrg, scoreChartCompleteness,
   recordCoderOutcome, getAllCoderProfiles, initCoderLearningState,
   type IcdValidationResult, type DrgAssignment,
 } from "./ai-coder.js";
+
+/** ID of an encounter's chart, and its key in `medicalCharts`. */
+export const chartId = (encounterId: string) => `CHART-${encounterId}`;
 
 const CODERS = [
   { name: "AI Coder Alpha", specialty: "internal_medicine", accuracy: 0.92 },
@@ -45,21 +49,18 @@ export function medicalRecordsHandler(state: HospitalState, clock: Clock, _queue
   // Create charts for new encounters (always "open" on creation)
   const newlyCreated = new Set<string>();
   for (const encounter of state.encounters.values()) {
-    if (newCharts.has(`CHART-${encounter.id}`)) continue;
+    if (newCharts.has(chartId(encounter.id))) continue;
     const patient = state.patients.get(encounter.patientId);
     if (!patient) continue;
 
     // Collect completed procedures from surgery orders
     const completedSurgs = Array.from(state.surgeryOrders.values())
       .filter(s => s.encounterId === encounter.id && s.status === "completed");
-    const procedures = completedSurgs.map(s => ({
-      code: s.procedureCode,
-      name: s.procedureName,
-      date: s.completedAt ?? clock.hospitalTimeMs,
-    }));
+    const procedures = completedSurgs.reduce<MedicalChart["procedures"]>(
+      (list, s) => withChartProcedure(list, s, s.completedAt ?? clock.hospitalTimeMs), []);
 
     const chart: MedicalChart = {
-      id: `CHART-${encounter.id}`,
+      id: chartId(encounter.id),
       encounterId: encounter.id,
       patientId: encounter.patientId,
       status: "open",

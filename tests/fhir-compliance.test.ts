@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import { createFhirEndpoints } from "../src/api/fhir.js";
 import { createState } from "../src/engine/state-store.js";
 import { generatePatientPool } from "../src/patient/generator.js";
-import type { World } from "../src/engine/world.js";
+import { createWorld, runWorld, type World } from "../src/engine/world.js";
 
 function makeWorld(): World {
   const patients = generatePatientPool(10);
@@ -15,7 +15,7 @@ function makeWorld(): World {
       startTime: Date.now(), endTime: null, status: "active",
       payer: "bpjs", primaryDiagnosis: "I10",
     } as any);
-    state.medicalCharts.set(encId, {
+    state.medicalCharts.set(`CHART-${encId}`, {
       id: `CHART-${encId}`, encounterId: encId, patientId: patient.id,
       status: "coded", createdAt: Date.now(), completedAt: Date.now(),
       diagnoses: [{ code: "I10", name: "Essential hypertension", type: "primary" }],
@@ -102,6 +102,35 @@ describe("FHIR R4 Compliance", () => {
       expect(c.total.value).toBeGreaterThan(0);
       expect(c.item).toBeDefined();
     }
+  });
+
+  it("Claim resources carry the chart's primary diagnosis", () => {
+    for (const c of api.claimSearch()) {
+      expect(c.item[0].productOrService.coding[0]).toMatchObject({ code: "I10", display: "Essential hypertension" });
+      const encId = c.encounter.reference.replace("Encounter/", "");
+      expect(c.diagnosis).toMatchObject([{ sequence: 1, diagnosisReference: { reference: `Condition/COND-${encId}-I10` } }]);
+    }
+  });
+
+  it("a claim without a chart is still returned, without a diagnosis", () => {
+    const bare = makeWorld();
+    bare.state.medicalCharts = new Map();
+    const claims = createFhirEndpoints(() => bare).claimSearch() as any[];
+    expect(claims).toHaveLength(3);
+    for (const c of claims) {
+      expect(c.diagnosis).toBeUndefined();
+      expect(c.item[0].productOrService.coding[0].code).toBe("Z00");
+    }
+  });
+
+  it("in a simulated world, claims point to a Condition that exists", () => {
+    const run = runWorld(createWorld(40, undefined, 7), 300);
+    const sim = createFhirEndpoints(() => run);
+    const charted = new Set(Array.from(run.state.medicalCharts.values()).map(c => c.encounterId));
+    const conditions = new Set(sim.conditionSearch().map((c: any) => `Condition/${c.id}`));
+    const claims = (sim.claimSearch() as any[]).filter(c => charted.has(c.encounter.reference.replace("Encounter/", "")));
+    expect(claims.length).toBeGreaterThan(0);
+    for (const c of claims) expect(conditions).toContain(c.diagnosis[0].diagnosisReference.reference);
   });
 
   it("Encounter resources have proper structure", () => {

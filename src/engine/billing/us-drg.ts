@@ -167,7 +167,7 @@ const FAMILIES: Family[] = [
 /**
  * Engine procedures (names in surgery.ts) that belong to a surgical family. A principal diagnosis that
  * is absent here has a surgical family but no engine procedure for it, so its claims stay medical.
- * Names, not codes: the chart carries ICD-9 codes or internal IDs, the name is the same in both cases.
+ * Names, not codes: older charts can carry an internal ID instead of the ICD-9 code, the name is the same in both cases.
  */
 const FAMILY_PROCEDURES: Readonly<Record<string, readonly string[]>> = {
   K35: ["Laparoscopic Appendectomy"],

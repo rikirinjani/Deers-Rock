@@ -2,6 +2,7 @@ import type { World } from "../engine/world.js";
 import type { Patient, Encounter, InsuranceClaim, MedicalChart } from "../patient/schema.js";
 import type { HospitalState } from "../engine/state-store.js";
 import { deriveOutcome, morgueEncounterIds, OUTCOME_DISPLAY, OUTCOME_CODE_SYSTEM } from "../engine/encounter-insights.js";
+import { chartId } from "../engine/medical-records.js";
 
 type FhirResource = Record<string, unknown>;
 
@@ -265,7 +266,7 @@ export function createFhirEndpoints(world: () => World): FhirApi {
         if (patientId && claim.patientId !== patientId) continue;
         if (status && claim.status !== status) continue;
         // Look up chart for diagnosis info
-        const chart = getWorld().medicalCharts.get(claim.encounterId);
+        const chart = getWorld().medicalCharts.get(chartId(claim.encounterId));
         const f = claimToFhir(claim, chart);
         if (f) claims.push(f);
       }

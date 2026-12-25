@@ -396,7 +396,7 @@ Sources: CMS-1833-F Table 5 (`fy2026-ipps-fr-table-5.zip` from cms.gov, SHA-256 
 
 ### First hold-out runs (seeds 90-99, old mapping, 2026-12-25)
 
-28,800 ticks, 50 starting patients, hold-out mode on, run on the owner's Mac. Made with the links **before** the 2026-12-25 corrections. Ranges are 95 %, from the spread between seeds; deaths are outside scenario windows; expected = HCUP values for the same stays.
+28,800 ticks, 50 starting patients, hold-out mode on, run on the owner's Mac. Made with the links **before** the 2026-12-25 corrections. Ranges are 95 %, from the spread between seeds; deaths are outside scenario windows; expected = HCUP values for the same stays. The run was made without the hip replacement and dialysis fixes of 2026-12-25 (see the regression gates below), so a repeat on later code may differ slightly.
 
 | Group | Stays | Mean stay (d) | Expected (d) | Difference (d) | Stays outside windows | Deaths | Expected deaths | Difference (percentage points) |
 |---|---|---|---|---|---|---|---|---|
@@ -472,7 +472,7 @@ Without the tier adjustment (stays x share outside windows x rate): 14.9.
 
 ### Result of the one test set (seeds 90-99, corrected mapping, 2026-12-25)
 
-28,800 ticks, 50 starting patients, hold-out mode off, run on the owner's Mac. All deaths below are outside scenario windows. With the default of 0 these codes have none there (checked in the code, and in 637 stays of the hold-out runs), so every one here comes from the pooled rate.
+28,800 ticks, 50 starting patients, hold-out mode off, run on the owner's Mac. All deaths below are outside scenario windows. With the default of 0 these codes have none there (checked in the code, and in 637 stays of the hold-out runs), so every one here comes from the pooled rate. The run was made without the hip replacement and dialysis fixes of 2026-12-25 (see the regression gates below), so a repeat on later code may differ slightly.
 
 | Deaths outside scenario windows | Value |
 |---|---|
@@ -491,7 +491,7 @@ Without the tier adjustment (stays x share outside windows x rate): 14.9.
 
 ## Regression gates since 2026-12-24 (Indonesian default, owner-accepted)
 
-| Check | Before | Now |
+| Check | Before | 2026-12-24 |
 |---|---|---|
 | E1 `runner.ts 10 1000`, CSV | `084024be6e8b9661` | `f98b38549741ea3e` |
 | E1 summary | `068b07b2238ecd55` | `27662330dc55a031` |
