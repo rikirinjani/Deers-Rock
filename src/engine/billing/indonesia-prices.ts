@@ -39,16 +39,16 @@ export const RAD_PRICES: Record<string, number> = {
 
 // Minor/endoscopic ~2.5-4M; intermediate 7.5-9M; major arthroplasty/resection 12-15M.
 export const SURGERY_PRICES: Record<string, number> = {
-  "47562": 12_000_000, // Laparoscopic Cholecystectomy
-  "44970": 9_000_000,  // Laparoscopic Appendectomy
-  "49505": 7_500_000,  // Inguinal Hernia Repair
-  "27130": 15_000_000, // Total Hip Arthroplasty
-  "27447": 15_000_000, // Total Knee Arthroplasty
-  "44140": 14_000_000, // Partial Colectomy
-  "43239": 2_500_000,  // Upper GI Endoscopy with Biopsy
-  "45380": 2_500_000,  // Colonoscopy with Biopsy
-  "38500": 3_000_000,  // Lymph Node Biopsy
-  "19120": 4_000_000,  // Breast Mass Excision
+  "PROC-CHOLE": 12_000_000,     // Laparoscopic Cholecystectomy
+  "PROC-APPY": 9_000_000,       // Laparoscopic Appendectomy
+  "PROC-HERNIA": 7_500_000,     // Inguinal Hernia Repair
+  "PROC-THA": 15_000_000,       // Total Hip Arthroplasty
+  "PROC-TKA": 15_000_000,       // Total Knee Arthroplasty
+  "PROC-COLECTOMY": 14_000_000, // Partial Colectomy
+  "PROC-EGD-BX": 2_500_000,     // Upper GI Endoscopy with Biopsy
+  "PROC-COLO-BX": 2_500_000,    // Colonoscopy with Biopsy
+  "PROC-NODE-BX": 3_000_000,    // Lymph Node Biopsy
+  "PROC-BREAST": 4_000_000,     // Breast Mass Excision
 };
 
 /** D7: per completed session, by machine/session type. */

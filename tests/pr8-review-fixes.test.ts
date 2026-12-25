@@ -197,7 +197,7 @@ describe("GET /api/coders", () => {
 describe("procedures on the chart", () => {
   it("keeps an arthroplasty that shares its code with a charted cholecystectomy", () => {
     const s = createWorld(5, undefined, 2).state;
-    const order = (id: string, procedureName: string) => [id, { id, encounterId: "E", patientId: "P", procedureCode: "47562", procedureName, status: "scheduled" }];
+    const order = (id: string, procedureName: string) => [id, { id, encounterId: "E", patientId: "P", procedureCode: "PROC-CHOLE", procedureName, status: "scheduled" }];
     s.surgeryOrders = new Map([order("S1", "Laparoscopic Cholecystectomy"), order("S2", "Total Hip Arthroplasty")] as never);
     s.medicalCharts = new Map([["C", { id: "C", encounterId: "E", procedures: [], diagnoses: [] }]]) as never;
     const out = surgeryResultHandler(s, { ...createClock(60, 2), tick: 5, rng: () => 0 }, new EventQueue());
