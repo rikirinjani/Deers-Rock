@@ -31,6 +31,20 @@ describe("stay outcomes seam (step E)", () => {
     for (const [icd, ccsr] of Object.entries(US_ICD_TO_CCSR)) expect(US_HCUP_CCSR_2023[ccsr], `${icd} -> ${ccsr}`).toBeDefined();
   });
 
+  it("the six links corrected with the owner's sign-off on 2026-12-25 (docs/us-ccsr-mapping-review.md)", () => {
+    // code -> category, mean stay (d), death rate (%; null = suppressed, used as 0), from docs/us-hcup-ccsr-2022-2023.csv
+    const signedOff: [string, string, number, number | null][] = [
+      ["D64", "BLD003", 4.8, 1.64], ["T63", "INJ023", 3.9, 2.85], ["I77", "CIR032", 5.9, 2.19],
+      ["I12", "GEN003", 6.4, 2.6], ["G58", "NVS017", 3, null], ["I11", "CIR019", 5.8, 2.67],
+    ];
+    for (const [icd, ccsr, los, death] of signedOff) {
+      expect(US_ICD_TO_CCSR[icd], icd).toBe(ccsr);
+      expect(US_HCUP_CCSR_2023[ccsr]!.deathPct, icd).toBe(death);
+      expect(usMeanLosDays(icd), icd).toBe(los);
+      expect(usDeathRate(icd), icd).toBeCloseTo((death ?? 0) / 100, 10);
+    }
+  });
+
   it("HCUP values are read through the map (2023 HCUPnet)", () => {
     expect(usMeanLosDays("I50")).toBe(5.8);       // heart failure
     expect(usMeanLosDays("A41")).toBe(7.5);       // septicemia (A40 and A49 map the same way)

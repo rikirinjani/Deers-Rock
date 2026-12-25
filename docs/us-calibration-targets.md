@@ -348,6 +348,147 @@ Sources: CMS-1833-F Table 5 (`fy2026-ipps-fr-table-5.zip` from cms.gov, SHA-256 
 - **Emergency and clinic visits:** share of charges (existing `allowedRatio`) instead of a DRG. The 20 % Medicare outpatient patient share is an unsourced placeholder, and no outpatient deductible is modelled.
 - **`us-v1` freeze:** made before these corrections (commit 059214f); US claim amounts from later code are not comparable with it.
 
+## US category hold-out for the stay outcomes (2026-12-25)
+
+- **Decision:** the owner accepted the 20 % category hold-out on 2026-12-25 (option (a) in `docs/epic-x-research-gaps-2026-11-16.md`, item 1). It replaces the spent T-SEP-1/2 targets.
+- **Rule (fixed in code before any simulated result was read by held-out status, drawn once):** `scripts/us-ccsr-holdout-draw.ts`. Eligible = mapped CCSR categories whose 2023 mean length of stay and death rate are both published: 84 of 111. Draw size = round(0.20 x 111) = 22, a fifth of the *mapped* categories (26 % of the eligible ones). Sorted list, mulberry32 shuffle, **seed 20261225**. The script stops without writing if the draw holds under 10 % or over 50 % of the eligible discharges, and refuses to overwrite the list. `--check` repeats the draw.
+- **Share of 2023 US discharges held out:** 21.7 % of all, 37.3 % of the mapped, 41.1 % of the eligible categories. Septicemia alone is 36 % of the held-out discharges and heart failure 16 %, so the pooled held-out result depends mostly on these two.
+- **Evaluation mode (off by default):** `us-baseline --holdout`. The held-out categories (`src/locale/us-ccsr-holdout.ts`) use the all-stay mean length of stay (5.1 days, T-LOS-1) and death rate; the risk tier still scales the death rate as before. Off, the US pack is unchanged.
+- **All-stay death rate used: 2.10 %** = published deaths (695,910) over all 2023 discharges (33,120,301) in the T-LOS-2 table. We hold no published HCUP all-stay rate. Deaths in suppressed cells are missing, so it is slightly low; the pooled rate over unsuppressed categories only is 2.43 %. It is used for held-out categories only, not as a target.
+- **Output and comparison:** `us-baseline` writes `byCcsr` (closed stays, mean stay, deaths in and outside scenario windows, held-out mark). `npx tsx scripts/us-holdout-compare.ts <result files>` prints simulated against HCUP values for held-out and other categories, with counts and 95 % ranges.
+
+| CCSR | Name | Discharges 2023 | Mean stay (d) | Deaths (%) |
+|---|---|---|---|---|
+| CIR011 | Coronary atherosclerosis/oth heart disease | 315,750 | 4.9 | 0.97 |
+| CIR013 | Acute pulmonary embolism | 201,320 | 4.4 | 3.27 |
+| CIR019 | Heart failure | 1,157,055 | 5.8 | 2.67 |
+| DIG001 | Intestinal infection | 148,280 | 4.3 | 0.68 |
+| DIG007 | Gastritis and duodenitis | 73,245 | 4.1 | 0.76 |
+| DIG012 | Intestinal obstruction and ileus | 327,520 | 5.1 | 1.54 |
+| DIG017 | Biliary tract disease | 329,310 | 3.9 | 0.52 |
+| END009 | Obesity | 197,310 | 1.6 | 0.06 |
+| END011 | Fluid and electrolyte disorders | 387,845 | 4 | 1.27 |
+| GEN002 | Acute and unspecified renal failure | 532,405 | 5.4 | 2.28 |
+| GEN012 | Hyperplasia of prostate | 23,775 | 3.3 | 0.23 |
+| INF001 | Tuberculosis | 3,995 | 14.6 | 2.25 |
+| INF002 | Septicemia | 2,561,926 | 7.5 | 8.66 |
+| INF003 | Bacterial infections | 6,825 | 8 | 6.23 |
+| INF006 | HIV infection | 11,585 | 11.6 | 5.22 |
+| INF012 | Coronavirus disease 2019 (COVID-19) | 368,475 | 5.3 | 3.27 |
+| INJ008 | TBI; concussion, init encounter | 227,525 | 7.3 | 9.04 |
+| INJ019 | Burn and corrosion, init encounter | 31,770 | 10.1 | 3.35 |
+| INJ022 | Poisoning by drugs, init encounter | 142,995 | 4.4 | 4.57 |
+| NEO058 | Non-Hodgkin lymphoma | 41,215 | 10.9 | 6.73 |
+| NVS015 | Polyneuropathies | 23,985 | 9.2 | 1.04 |
+| RSP011 | Pleurisy/pleural effusion/pulmonary collapse | 65,935 | 6.5 | 2.37 |
+
+- **Drawn on the mapping before the 2026-12-25 corrections and kept as drawn.** The shares above belong to that mapping. After the corrections no code maps to NVS015, so 21 of the 22 categories are still in use. `--check` repeats the draw on the old links, which the script keeps for this purpose. Result files without `ccsrMapping` used the old mapping.
+
+**Limits:**
+
+- It measures how well averages fill in for missing categories. It is not an independent test of the simulator: a held-out category gets the average by construction, so its gap to HCUP is mostly its own distance from the average, which can be worked out from the table without a run.
+- The all-stay averages include the held-out categories themselves (21.7 % of the discharges), so they are not fully blind.
+- The held-out HCUP values were already known and used in earlier work (step E, `us-v1`), and the case-mix weights were fitted with some of these diagnoses. The ICD-to-CCSR mapping was compared with the official file afterwards (next section).
+- Categories with a suppressed death rate cannot be drawn, so low-mortality groups are under-represented.
+- Many held-out categories will have few or no closed stays; deaths per category will be too few to read singly.
+- **Diagnosis label:** `byIcd` takes the patient's first listed diagnosis from the outcome record, while the seam uses the encounter's principal diagnosis. In a 10-day check (seed 1, mode off) 64 of 169 closed stays (38 %) carried another code. `byCcsr` therefore uses the principal diagnosis and `recordedUnderOtherIcd` counts the differences. Earlier per-diagnosis tables, `us-v1` included, use the `byIcd` label.
+- **Scenario windows:** discharges run before the scenario step of a tick, so a scenario boost reaches ticks start+1 to end; `byCcsr` uses that.
+
+### First hold-out runs (seeds 90-99, old mapping, 2026-12-25)
+
+28,800 ticks, 50 starting patients, hold-out mode on, run on the owner's Mac. Made with the links **before** the 2026-12-25 corrections. Ranges are 95 %, from the spread between seeds; deaths are outside scenario windows; expected = HCUP values for the same stays.
+
+| Group | Stays | Mean stay (d) | Expected (d) | Difference (d) | Stays outside windows | Deaths | Expected deaths | Difference (percentage points) |
+|---|---|---|---|---|---|---|---|---|
+| Held-out | 761 | 5.00 | 5.90 | -0.90 (-1.17 to -0.63) | 652 | 11 | 27.9 | -2.59 (-3.34 to -1.83) |
+| Other | 2,863 | 3.76 | 3.81 | -0.05 (-0.09 to -0.00) | 1,840 | 23 | 22.5 | 0.03 (-0.36 to 0.42) |
+
+- **Reading:** averages are a poor stand-in where a category lies far from the mean. Septicemia (279 stays) drives it: 4.93 d and 2.13 % simulated against 7.5 d and 8.66 %. This measures how well averages fill in for missing categories, not the simulator.
+- **Death rate used 0** for the suppressed codes: 746 of 3,884 closed stays (19.2 %), none of whom died outside a scenario window.
+- **Stays without a category: 260 of 3,884 (6.7 %).** Most (about 240) were lost by the output code: the engine's clean-up removes a closed encounter in the same tick on every tenth tick once the encounter cap is reached. The loss depends on the clock, not on the diagnosis. Fixed for later runs. The rest are low back pain (M54), which has no category in the map.
+
+## ICD-to-CCSR mapping corrections (2026-12-25)
+
+The mapping was compared with the official HCUP file (`docs/us-ccsr-mapping-review.md`; not a certified coding review). The owner signed off six corrections. Values are the 2023 ones from T-LOS-2.
+
+| Code | Old | New | Mean stay (d) | Death rate (%) |
+|---|---|---|---|---|
+| D64 | BLD001 | BLD003 | 3.6 to 4.8 | 0.51 to 1.64 |
+| T63 | INJ021 | INJ023 | 6.1 to 3.9 | 3.03 to 2.85 |
+| I77 | CIR026 | CIR032 | 6.1 to 5.9 | 1.83 to 2.19 |
+| I12 | CIR008 | GEN003 | 3.5 to 6.4 | 0.25 to 2.60 |
+| G58 | NVS015 | NVS017 | 9.2 to 3.0 | 1.04 to suppressed (0) |
+| I11 | CIR008 | CIR019 | 3.5 to 5.8 | 0.25 to 2.67 |
+
+- **`us-v1` used the old links**, as did every earlier US run and the first hold-out runs (seeds 90-99). US results from later code are not directly comparable for these codes. The Indonesian default does not use this mapping.
+- **Suppressed death rates, used as 0:** G58 joins, so it is now 32 of 141 codes in 27 of 110 categories: E78, F11, F31, F32, F42, F43, F90, G43, G56, G58, G61, H10, H25, H66, H81, I00, I10, J06, K64, M75, O14, O15, O20, O80, P10, P58, Q36, Q37, R31, R50, R51, T14.
+
+## Suppressed death rates: 0 kept, pooled rate tested once (2026-12-25)
+
+- **Decision:** the owner decided on 2026-12-25 to keep 0 for death rates HCUPnet does not publish, labelled in every US report, and to test the effect in one set of runs. The default is unchanged.
+- **Listing:** `us-baseline` writes `suppressedDeathRates` (codes, rate used, stays, share of stays); the comparison scripts print the same.
+- **Evaluation mode (off by default):** `us-baseline --pooled-suppressed`. A suppressed category gets the discharge-weighted 2023 death rate of all published categories in its CCSR body system (3-letter prefix, mapped or not). Under 3 published categories (EAR and EYE have none), it gets the all-stay rate of 2.10 %. The minimum was fixed before any run. The risk tier scales the rate as for the other codes.
+- **The pooled rate is probably too high:** rates are often hidden because deaths are rare. It is weakest for EAR and EYE, and for I10 and J06, whose body systems include heart failure, stroke and respiratory failure.
+
+**Rates and expected deaths, written before the run.** Expected = stays per code in seeds 70-79 (10 seeds, 28,800 ticks) x 86.8 % outside scenario windows (`us-v1`) x rate x measured mean tier over the shrunk mean tier the seam uses.
+
+| Code | CCSR | Category | Rate used (%) | Published categories | Source | Stays, seeds 70-79 | Expected deaths |
+|---|---|---|---|---|---|---|---|
+| E78 | END010 | Disorders of lipid metabolism | 0.882 | 8 | body system | 46 | 0.15 |
+| F11 | MBD018 | Opioid-related disorders | 0.323 | 4 | body system | 17 | 0.01 |
+| F31 | MBD003 | Bipolar and related disorders | 0.323 | 4 | body system | 1 | 0.00 |
+| F32 | MBD002 | Depressive disorders | 0.323 | 4 | body system | 74 | 0.11 |
+| F42 | MBD006 | Obsessive-compulsive and related disorders | 0.323 | 4 | body system | 0 | 0.00 |
+| F43 | MBD007 | Trauma- and stressor-related disorders | 0.323 | 4 | body system | 7 | 0.01 |
+| F90 | MBD014 | Neurodevelopmental disorders | 0.323 | 4 | body system | 1 | 0.01 |
+| G43 | NVS010 | Headache; including migraine | 1.647 | 15 | body system | 31 | 0.15 |
+| G56 | NVS017 | Nerve and nerve root disorders | 1.647 | 15 | body system | 0 | 0.00 |
+| G58 | NVS017 | Nerve and nerve root disorders | 1.647 | 15 | body system | 0 | 0.00 |
+| G61 | NVS017 | Nerve and nerve root disorders | 1.647 | 15 | body system | 6 | 0.02 |
+| H10 | EYE001 | Cornea and external disease | 2.101 | 0 | all-stay | 15 | 0.22 |
+| H25 | EYE002 | Cataract and other lens disorders | 2.101 | 0 | all-stay | 4 | 0.02 |
+| H66 | EAR001 | Otitis media | 2.101 | 0 | all-stay | 18 | 0.08 |
+| H81 | EAR003 | Diseases of inner ear and related conditions | 2.101 | 0 | all-stay | 9 | 0.03 |
+| I00 | CIR002 | Acute rheumatic heart disease | 3.092 | 32 | body system | 1 | 0.00 |
+| I10 | CIR007 | Essential hypertension | 3.092 | 32 | body system | 221 | 5.82 |
+| J06 | RSP006 | Other specified upper respiratory infections | 3.344 | 13 | body system | 171 | 3.84 |
+| K64 | DIG014 | Hemorrhoids | 1.526 | 23 | body system | 19 | 0.10 |
+| M75 | MUS009 | Tendon and synovial disorders | 0.437 | 11 | body system | 15 | 0.01 |
+| O14 | PRG020 | Hypertension complicating pregnancy/birth | 0.031 | 3 | body system | 1 | 0.00 |
+| O15 | PRG020 | Hypertension complicating pregnancy/birth | 0.031 | 3 | body system | 8 | 0.00 |
+| O20 | PRG009 | Early/first/unspecified trimester hemorrhage | 0.031 | 3 | body system | 0 | 0.00 |
+| O80 | PRG029 | Uncomplicated pregnancy/delivery/puerperium | 0.031 | 3 | body system | 16 | 0.00 |
+| P10 | PNL008 | Birth trauma | 0.334 | 8 | body system | 0 | 0.00 |
+| P58 | PNL007 | Hemolytic jaundice and perinatal jaundice | 0.334 | 8 | body system | 0 | 0.00 |
+| Q36 | MAL006 | Cleft lip or palate | 0.967 | 4 | body system | 0 | 0.00 |
+| Q37 | MAL006 | Cleft lip or palate | 0.967 | 4 | body system | 0 | 0.00 |
+| R31 | GEN009 | Hematuria | 1.386 | 10 | body system | 27 | 0.20 |
+| R50 | SYM002 | Fever | 1.149 | 11 | body system | 91 | 0.82 |
+| R51 | NVS010 | Headache; including migraine | 1.647 | 15 | body system | 25 | 0.13 |
+| T14 | INJ027 | Other unspecified injury | 2.448 | 30 | body system | 4 | 0.01 |
+| **Total** | | | | | | 828 | **11.7** |
+
+Without the tier adjustment (stays x share outside windows x rate): 14.9.
+
+### Result of the one test set (seeds 90-99, corrected mapping, 2026-12-25)
+
+28,800 ticks, 50 starting patients, hold-out mode off, run on the owner's Mac. All deaths below are outside scenario windows. With the default of 0 these codes have none there (checked in the code, and in 637 stays of the hold-out runs), so every one here comes from the pooled rate.
+
+| Deaths outside scenario windows | Value |
+|---|---|
+| Added, 10 seeds | 7 |
+| Per seed: mean (95 % range); lowest to highest | 0.70 (0.02 to 1.38); 0 to 3 |
+| All deaths, added ones included | 51 |
+| Added share of all deaths | 13.7 % |
+| Written before the run | 11.7 |
+| Expected at the stays that occurred: with / without the tier adjustment | 11.0 / 14.1 |
+| Stays outside windows: these codes / all | 661 / 3,310 |
+
+- **Drivers:** J06 (4 deaths in 173 stays) and I10 (3 in 146). No other code had a death.
+- **Reading:** 7 is under the expected 11.0, but chance alone gives 7 or fewer about 14 % of the time.
+- **The pooled rate is probably too high**, so the added deaths are more likely an upper guide than an estimate. The default stays 0; nothing was adjusted afterwards.
+- These codes are 773 of 3,829 closed stays (20.2 %).
+
 ## Regression gates since 2026-12-24 (Indonesian default, owner-accepted)
 
 | Check | Before | Now |
