@@ -12,43 +12,8 @@
  */
 
 import { getFormulary } from "../locale/registry.js";
-
-export type DrugCategory =
-  | "antihypertensive" | "antidiabetic" | "antibiotic" | "antiviral"
-  | "antifungal" | "anticoagulant" | "antiplatelet" | "statin"
-  | "analgesic" | "antipyretic" | "nsaid" | "opioid"
-  | "anticonvulsant" | "anxiolytic" | "antipsychotic" | "antidepressant"
-  | "bronchodilator" | "corticosteroid" | "diuretic"
-  | "antiemetic" | "ppi" | "h2blocker"
-  | "antimalarial" | "antituberculous" | "antivenom" | "vaccine"
-  | "electrolyte" | "fluid" | "blood_product"
-  | "endocrine" | "antiarrhythmic" | "immunosuppressant" | "chemotherapy" | "anaesthetic" | "mucolytic" | "antispasmodic" | "other";
-
-export type Route = "PO" | "IV" | "IM" | "SC" | "INH" | "PR" | "SL" | "TOP";
-
-export interface DrugEntry {
-  /** 3-letter generic code used throughout the engine */
-  code: string;
-  /** Indonesian INN name (e.g. "Losartan 50mg") */
-  innName: string;
-  category: DrugCategory;
-  dose: string;
-  route: Route;
-  /** Central supply key (e.g. "MED-LOS") */
-  supplyCode: string;
-  /** Acquisition cost per unit in IDR (e-catalogue flat prices) */
-  costIdr: number;
-  /** Allergen groups for allergy checking */
-  allergens: string[];
-  /** Dose range in mg (or equivalent unit); null = use default per category */
-  minMg?: number;
-  maxMg?: number;
-  maxDailyMg?: number;
-  /** Clinical notes for contraindication engine */
-  classTag?: string;
-  /** US acquisition cost per unit in USD (US-only extension drugs; costIdr is 0 for them). */
-  costUsd?: number;
-}
+import type { DrugEntry } from "@deers-rock/core/contracts";
+export type { DrugCategory, Route, DrugEntry } from "@deers-rock/core/contracts";
 
 export const DRUG_CATALOG: DrugEntry[] = [
   // ═══════════════════════════════════════════════════════════════

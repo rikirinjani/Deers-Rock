@@ -6,7 +6,8 @@
  * concrete adapter implementations.
  */
 
-export type Gender = "male" | "female";
+import type { Gender } from "../contracts/types.js";
+export type { Gender };
 export type BloodType = "A" | "B" | "AB" | "O";
 export type Rhesus = "+" | "-";
 
@@ -64,6 +65,10 @@ export interface Patient {
   morgueId: string | null;
 }
 
+/**
+ * Older payer list of the skeleton adapters, with "Unknown". The engine and the
+ * country-pack contracts use PayerType from contracts/types.ts, without it.
+ */
 export type PayerType =
   | "BPJS Kesehatan"
   | "BPJS Ketenagakerjaan"
@@ -129,13 +134,4 @@ export interface FinancialBreakdown {
   }[];
 }
 
-export interface IAdapterConfig {
-  /** Country ISO code (e.g., "ID", "US") */
-  countryCode: string;
-  /** Currency code (e.g., "IDR", "USD") */
-  currency: string;
-  /** Display name for UI */
-  displayName: string;
-  /** Smallest currency unit as a power of ten: IDR 0, USD 2 (ADR-027 Amendment 1). Optional for back-compat. */
-  currencyMinorUnits?: number;
-}
+export type { IAdapterConfig } from "../contracts/billing.js";

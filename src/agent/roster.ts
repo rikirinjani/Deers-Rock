@@ -21,8 +21,8 @@
  */
 import type { AgentRole, HospitalAgent, Shift } from "./types.js";
 import { getShiftSchedule } from "../locale/registry.js";
-
-export type RosterPattern = "rotating4" | "rotating3" | "oncall" | "day";
+import type { RosterPattern, ShiftSlot } from "@deers-rock/core/contracts";
+export type { RosterPattern, ShiftSlot } from "@deers-rock/core/contracts";
 
 /** Shift lengths in ticks; the longest (malam, 10 h) bounds normal fatigue. */
 export const SHIFT_TICKS = { pagi: 420, siang: 420, malam: 600 } as const;
@@ -38,17 +38,6 @@ const ROUND_THE_CLOCK: ReadonlySet<AgentRole> = new Set<AgentRole>([
 export function rosterPatternFor(role: AgentRole, headcount: number): RosterPattern {
   if (!ROUND_THE_CLOCK.has(role)) return "day";
   return headcount >= 4 ? "rotating4" : headcount === 3 ? "rotating3" : "oncall";
-}
-
-export interface ShiftSlot {
-  /** Roster day index (day 0 = Monday 15 June 2026, starting 07:00). */
-  rosterDay: number;
-  /** 0 = Monday … 6 = Sunday. */
-  dayOfWeek: number;
-  shift: Exclude<Shift, "libur">;
-  shiftIndex: number;
-  /** Minutes elapsed since the running shift began. */
-  minuteInShift: number;
 }
 
 /** Which shift is running at a tick (active locale's schedule). */

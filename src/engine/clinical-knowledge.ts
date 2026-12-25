@@ -1,15 +1,8 @@
 import type { SpecialtyType } from "./specialty.js";
 import type { Vitals } from "../patient/schema.js";
 import { getProtocolSet } from "../locale/registry.js";
-
-export interface ClinicalAction {
-  type: "lab" | "imaging" | "medication" | "consult" | "respiratory" | "diet" | "surgery" | "discharge";
-  label: string;
-  priority: number;
-  detail?: string;
-  /** Medication only: order this instead when the patient is allergic to the drug (US order sets). */
-  ifAllergic?: { label: string; detail?: string };
-}
+import type { ClinicalAction } from "@deers-rock/core/contracts";
+export type { ClinicalAction, Gender } from "@deers-rock/core/contracts";
 
 export interface IcdProtocol {
   code: string;
@@ -24,8 +17,6 @@ export interface VitalsRule {
   threshold: number;
   actions: ClinicalAction[];
 }
-
-export type Gender = "male" | "female";
 
 export const ICD_PROTOCOLS: IcdProtocol[] = [
   { code: "I10", name: "Essential hypertension", specialty: "cardiology",

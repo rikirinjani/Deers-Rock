@@ -1,6 +1,6 @@
 import type { Identity } from "../identity/types.js";
-
-export type Gender = "male" | "female";
+import type { PayerType, Gender } from "@deers-rock/core/contracts";
+export type { PayerType, Gender } from "@deers-rock/core/contracts";
 
 export interface Patient {
   id: string;
@@ -90,10 +90,6 @@ export interface Medication {
   dose: string;
   route: string;
 }
-
-export type PayerType = "BPJS Kesehatan" | "BPJS Ketenagakerjaan" | "Jasa Raharja" | "Private Insurance" | "Self-pay"
-  // Epic X M10.3 (US adapter)
-  | "Medicare" | "Medicaid" | "TRICARE" | "VA";
 
 export interface Encounter {
   id: string;
