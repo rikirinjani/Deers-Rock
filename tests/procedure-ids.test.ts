@@ -31,6 +31,12 @@ describe("procedure IDs", () => {
     expect(surgeryActions.filter(a => !ids.includes(a.id ?? ""))).toEqual([{ icd: "H25", label: "Phacoemulsification", id: "cataract_surgery" }]);
   });
 
+  it("belong to the operation the protocol names", () => {
+    const nameOf = new Map(PROCEDURES.map(p => [p.code, p.name]));
+    for (const a of surgeryActions.filter(a => nameOf.has(a.id ?? ""))) expect(nameOf.get(a.id!)).toBe(a.label);
+    expect(surgeryActions.find(a => a.icd === "S72")?.id).toBe("PROC-THA");
+  });
+
   it("resolve by name when an older snapshot holds an ID that no longer exists", () => {
     const s = createWorld(5, undefined, 2).state;
     s.surgeryOrders = new Map([["S1", { id: "S1", encounterId: "E", patientId: "P", procedureCode: "OLD-ID", procedureName: "Total Knee Arthroplasty", status: "scheduled" }]]) as never;

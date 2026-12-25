@@ -166,7 +166,7 @@ export const ICD_PROTOCOLS: IcdProtocol[] = [
       { type: "imaging", label: "Extremity X-ray Left Ankle", priority: 9, detail: "X-ray" },
       { type: "medication", label: "Morphine 10mg", priority: 9, detail: "Severe pain" },
       { type: "medication", label: "Paracetamol 500mg", priority: 8, detail: "Analgesic" },
-      { type: "surgery", label: "Total Hip Arthroplasty", priority: 7, detail: "PROC-CHOLE" },
+      { type: "surgery", label: "Total Hip Arthroplasty", priority: 7, detail: "PROC-THA" },
       { type: "consult", label: "Bedah Umum", priority: 7, detail: "surgery" },
     ] },
   { code: "P07", name: "Preterm newborn", specialty: "pediatrics",
