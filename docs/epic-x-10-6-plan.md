@@ -13,7 +13,7 @@
 | 5 | Package metadata, exports, semver, README per package; CI build from a clean clone; private registry first | S |
 | 6 | Demo script (US and Indonesian world side by side) and client guide | S |
 
-Gate after every move: E1 hashes (`f98b3854…`, `27662330…` since 2026-12-24, before that `084024be…`, `068b07b2…`), three finance-golden hashes, full vitest suite, all byte-identical for the Indonesian default. Current values: `docs/us-calibration-targets.md`, "Regression gates since 2026-12-24".
+Gate after every move: E1 hashes (`f98b3854…`, `27662330…` since 2026-12-24, before that `084024be…`, `068b07b2…`), three finance-golden hashes, full vitest suite, all byte-identical for the Indonesian default. Current values: `docs/us-calibration-targets.md`, "Regression gates since 2026-12-25".
 
 ## End-to-end test plan
 
