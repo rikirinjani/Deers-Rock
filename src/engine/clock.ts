@@ -79,6 +79,17 @@ export function streamId(name: string): number {
   return h >>> 0;
 }
 
+/** Seed for `restoreRng` when a snapshot recorded none (`_rngSeed` is then 0). Fixed, so every restore gives the same state. */
+export const SEEDLESS_SNAPSHOT_SEED = 0;
+
+/**
+ * Rng for a sub-state that an older snapshot lacks. It depends only on the world seed and the name, never on the
+ * tick, so all snapshots of one run get the same values, and it takes no draw from the world's or a handler's rng.
+ */
+export function restoreRng(seed: number | undefined, name: string): () => number {
+  return subStreamRng(seed || SEEDLESS_SNAPSHOT_SEED, 0, streamId(`restore:${name}`));
+}
+
 /** The clock a handler sees: same time fields, rng replaced by its sub-stream. */
 export function withSubStream(clock: Clock, name: string): Clock {
   return { ...clock, rng: subStreamRng(clock.rngSeed, clock.tick, streamId(name)) };

@@ -1,5 +1,5 @@
 import type { HospitalState } from "./state-store.js";
-import type { Clock } from "./clock.js";
+import { restoreRng, type Clock } from "./clock.js";
 import { EventQueue } from "./event-queue.js";
 import { C } from "./world-counters.js";
 
@@ -48,6 +48,7 @@ const EQUIPMENT_TEMPLATES: { name: string; category: string; interval: number; l
 
 export function resetBiomedCounter(): void { C().biomed = 0; }
 
+/** Without `rng` the values are random: only a live world created without a seed does that (state-store.ts). */
 export function initBiomedState(rng?: () => number): BiomedState {
   const rand = rng ?? Math.random;
   const equipment: BiomedEquipment[] = EQUIPMENT_TEMPLATES.map((t, i) => ({
@@ -64,7 +65,7 @@ export function initBiomedState(rng?: () => number): BiomedState {
 }
 
 export function biomedHandler(state: HospitalState, clock: Clock, _queue: EventQueue): HospitalState {
-  const biomed = state._biomed ?? initBiomedState();
+  const biomed = state._biomed ?? initBiomedState(restoreRng(clock.rngSeed, "biomed"));
   const newEquip = [...biomed.equipment];
   const newMaint = [...biomed.maintenance];
 
