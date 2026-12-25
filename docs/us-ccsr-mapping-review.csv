@@ -1,0 +1,142 @@
+icd3,engine_name,our_ccsr,our_ccsr_name,status,full_codes,default_ip_categories,name_code,name_code_category,name_supports_ours,proposal,old_los_days,new_los_days,old_death_pct,new_death_pct,stays_seeds70_79,effect_stay_days,effect_deaths,note
+I10,Essential hypertension,CIR007,Essential hypertension,agree,1,CIR007=1,I10,CIR007,yes,keep,2.6,2.6,suppressed,suppressed,221,0.0,0.0,
+E11,Type 2 diabetes mellitus,END003,Diabetes mellitus with complication,split,94,END003=93; END002=1,E119,END002,no,keep,5.4,5.4,0.71,0.71,62,0.0,0.0,"only E11.9 is END002, which has 845 stays against 712,050 for END003"
+J15,Bacterial pneumonia,RSP002,Pneumonia,agree,15,RSP002=15,,,,keep,4.9,4.9,2.31,2.31,27,0.0,0.0,
+J14,Haemophilus influenzae pneumonia,RSP002,Pneumonia,agree,1,RSP002=1,,,,keep,4.9,4.9,2.31,2.31,0,0.0,0.0,
+J18,Pneumonia unspecified,RSP002,Pneumonia,split,5,RSP002=4; RSP016=1,J189,RSP002,yes,keep,4.9,4.9,2.31,2.31,43,0.0,0.0,the full code matching the engine name is in our category
+N39,Urinary tract infection,GEN004,Urinary tract infections,split,14,GEN008=11; SYM011=2; GEN004=1,N390,GEN004,yes,keep,4.3,4.3,0.52,0.52,78,0.0,0.0,the full code matching the engine name is in our category
+J45,Asthma,RSP009,Asthma,agree,18,RSP009=18,,,,keep,2.7,2.7,0.2,0.2,85,0.0,0.0,
+K29,Gastritis,DIG007,Gastritis and duodenitis,agree,18,DIG007=18,,,,keep,4.1,4.1,0.76,0.76,48,0.0,0.0,
+I50,Heart failure,CIR019,Heart failure,agree,23,CIR019=23,I509,CIR019,yes,keep,5.8,5.8,2.67,2.67,90,0.0,0.0,
+A09,Acute gastroenteritis,DIG001,Intestinal infection,agree,1,DIG001=1,,,,keep,4.3,4.3,0.68,0.68,83,0.0,0.0,
+E78,Hyperlipidemia,END010,Disorders of lipid metabolism,split,18,END010=10; END016=8,E785,END010,yes,keep,4.7,4.7,suppressed,suppressed,46,0.0,0.0,the full code matching the engine name is in our category
+N18,Chronic kidney disease,GEN003,Chronic kidney disease,agree,10,GEN003=10,,,,keep,6.4,6.4,2.6,2.6,10,0.0,0.0,
+J44,COPD,RSP008,COPD and bronchiectasis,agree,5,RSP008=5,,,,keep,4.3,4.3,1.14,1.14,55,0.0,0.0,
+G40,Epilepsy,NVS009,Epilepsy; convulsions,agree,54,NVS009=54,,,,keep,4.3,4.3,0.92,0.92,26,0.0,0.0,
+M17,Osteoarthritis of knee,MUS006,Osteoarthritis,agree,11,MUS006=11,M179,MUS006,yes,keep,2.4,2.4,0.09,0.09,472,0.0,0.0,
+F32,Major depressive disorder,MBD002,Depressive disorders,split,11,MBD002=10; MBD026=1,F329,MBD002,yes,keep,6.8,6.8,suppressed,suppressed,74,0.0,0.0,the full code matching the engine name is in our category
+O80,Single spontaneous delivery,PRG029,Uncomplicated pregnancy/delivery/puerperium,agree,1,PRG029=1,,,,keep,2.1,2.1,suppressed,suppressed,16,0.0,0.0,
+O20,Threatened abortion,PRG009,Early/first/unspecified trimester hemorrhage,agree,3,PRG009=3,,,,keep,1.9,1.9,suppressed,suppressed,0,0.0,0.0,
+N20,Renal colic / kidney stone,GEN005,Calculus of urinary tract,agree,4,GEN005=4,,,,keep,2.8,2.8,0.24,0.24,20,0.0,0.0,
+I21,Acute myocardial infarction,CIR009,Acute myocardial infarction,agree,13,CIR009=13,I219,CIR009,yes,keep,4.4,4.4,4.53,4.53,93,0.0,0.0,
+S72,Fracture of femur,INJ006,"Fracture of neck of femur, init encounter",split,2466,INJ042=1020; INJ043=828; INJ005=255; INJ006=207; INJ073=156,S7290XA,INJ005,no,keep,5.8,5.8,1.54,1.54,66,0.0,0.0,"hip codes are INJ006, shaft and lower end INJ005; the engine uses S72 as hip fracture"
+P07,Preterm newborn,PNL002,Short gestation; low birth weight,agree,27,PNL002=27,,,,keep,34.7,34.7,3.77,3.77,0,0.0,0.0,
+H66,Suppurative otitis media,EAR001,Otitis media,agree,36,EAR001=36,,,,keep,2.9,2.9,suppressed,suppressed,18,0.0,0.0,
+J20,Acute bronchitis,RSP005,Acute bronchitis,agree,10,RSP005=10,,,,keep,3.1,3.1,0.16,0.16,19,0.0,0.0,
+K35,Acute appendicitis,DIG009,Appendicitis & other appendiceal conditions,agree,18,DIG009=18,,,,keep,3.1,3.1,0.09,0.09,39,0.0,0.0,
+N40,Benign prostatic hyperplasia,GEN012,Hyperplasia of prostate,agree,4,GEN012=4,,,,keep,3.3,3.3,0.23,0.23,5,0.0,0.0,
+C50,Malignant neoplasm of breast,NEO030,Breast cancer - all other types,agree,54,NEO030=54,,,,keep,4.2,4.2,3.58,3.58,1,0.0,0.0,
+C61,Malignant neoplasm of prostate,NEO039,Male repro system cancers - prostate,agree,1,NEO039=1,,,,keep,3.0,3.0,1.31,1.31,5,0.0,0.0,
+D25,Leiomyoma of uterus,NEO073,Benign neoplasms,agree,4,NEO073=4,,,,keep,3.8,3.8,0.3,0.3,0,0.0,0.0,
+K80,Cholelithiasis,DIG017,Biliary tract disease,agree,40,DIG017=40,,,,keep,3.9,3.9,0.52,0.52,79,0.0,0.0,
+M81,Osteoporosis without fracture,MUS013,Osteoporosis,agree,3,MUS013=3,,,,keep,6.1,6.1,1.36,1.36,0,0.0,0.0,
+E05,Hyperthyroidism,END001,Thyroid disorders,agree,14,END001=14,,,,keep,4.6,4.6,1.44,1.44,5,0.0,0.0,
+I63,Cerebral infarction,CIR020,Cerebral infarction,agree,92,CIR020=92,,,,keep,5.7,5.7,3.76,3.76,73,0.0,0.0,
+A15,Respiratory tuberculosis,INF001,Tuberculosis,agree,7,INF001=7,,,,keep,14.6,14.6,2.25,2.25,0,0.0,0.0,
+B20,HIV disease,INF006,HIV infection,agree,1,INF006=1,,,,keep,11.6,11.6,5.22,5.22,3,0.0,0.0,
+L03,Cellulitis,SKN001,Skin and subcutaneous tissue infections,agree,53,SKN001=53,,,,keep,4.4,4.4,0.29,0.29,133,0.0,0.0,
+S06,Intracranial injury,INJ008,"TBI; concussion, init encounter",split,662,INJ008=222; INJ045=220; INJ073=220,S069X9A,INJ008,yes,keep,7.3,7.3,9.04,9.04,3,0.0,0.0,the full code matching the engine name is in our category
+T14,Open wound of unspecified body region,INJ027,Other unspecified injury,split,12,INJ027=4; INJ064=2; INJ073=2; MBD012=2; MBD027=1; MBD034=1,,,,keep,3.2,3.2,suppressed,suppressed,4,0.0,0.0,open wound (T14.1) does not exist in ICD-10-CM; T14.8 and T14.90 are INJ027
+E86,Volume depletion / dehydration,END011,Fluid and electrolyte disorders,agree,3,END011=3,,,,keep,4.0,4.0,1.27,1.27,61,0.0,0.0,
+D64,Anemia unspecified,BLD001,Nutritional anemia,wrong,8,BLD003=5; XXX000=1; INJ030=1; NEO074=1,D649,BLD003,no,BLD003,3.6,4.8,0.51,1.64,40,48.0,0.45,D64.9 anemia unspecified is BLD003; no D64 code is in BLD001
+T20,Burns,INJ019,"Burn and corrosion, init encounter",split,264,INJ019=88; INJ056=88; INJ073=88,T2000XA,INJ019,yes,keep,10.1,10.1,3.35,3.35,10,0.0,0.0,the full code matching the engine name is in our category
+T63,Snake bite envenomation,INJ021,"Effect of oth extern cause, init encounter",wrong,456,INJ023=114; INJ060=114; INJ075=114; MBD012=38; MBD027=38; MBD034=38,T63001A,INJ023,no,INJ023,6.1,3.9,3.03,2.85,5,-11.0,-0.01,snake venom is a toxic effect (INJ023); no T63 code is in INJ021
+P36,Neonatal sepsis,PNL009,Perinatal infections,agree,10,PNL009=10,,,,keep,8.3,8.3,2.43,2.43,0,0.0,0.0,
+I05,Rheumatic heart disease,CIR001,Chronic rheumatic heart disease,agree,5,CIR001=5,,,,keep,7.4,7.4,3.61,3.61,2,0.0,0.0,
+U07,COVID-19,INF012,Coronavirus disease  2019 (COVID-19),split,2,RSP013=1; INF012=1,U071,INF012,yes,keep,5.3,5.3,3.27,3.27,14,0.0,0.0,the full code matching the engine name is in our category
+A37,Pertussis,INF003,Bacterial infections,split,8,INF003=7; RSP002=1,A3790,INF003,yes,keep,8.0,8.0,6.23,6.23,3,0.0,0.0,the full code matching the engine name is in our category
+A40,Streptococcal sepsis,INF002,Septicemia,agree,5,INF002=5,A409,INF002,yes,keep,7.5,7.5,8.66,8.66,110,0.0,0.0,
+A41,,INF002,Septicemia,agree,15,INF002=15,,,,keep,7.5,7.5,8.66,8.66,0,0.0,0.0,
+A49,Bacterial sepsis unspecified,INF002,Septicemia,wrong,7,INF003=7,A419,INF002,yes,keep,7.5,7.5,8.66,8.66,96,0.0,0.0,"code A49 is unspecified bacterial infection (INF003); the engine name is sepsis (A41.9, INF002)"
+A39,Meningococcal infection,INF003,Bacterial infections,split,15,INF002=3; CIR005=2; INF003=2; NVS001=1; END015=1; CIR004=1; CIR006=1; NVS002=1; EYE006=1; MUS001=1; MUS008=1,A399,INF003,yes,keep,8.0,8.0,6.23,6.23,2,0.0,0.0,"A39.9 is INF003, but meningococcal sepsis (A39.2-A39.4) is INF002"
+B18,Chronic hepatitis B,INF007,Hepatitis,agree,5,INF007=5,,,,keep,5.7,5.7,2.33,2.33,2,0.0,0.0,
+B19,Unspecified viral hepatitis,INF007,Hepatitis,agree,6,INF007=6,,,,keep,5.7,5.7,2.33,2.33,12,0.0,0.0,
+C34,Malignant neoplasm of lung,NEO022,Respiratory cancers,agree,16,NEO022=16,,,,keep,5.9,5.9,6.16,6.16,3,0.0,0.0,
+C16,Malignant neoplasm of stomach,NEO013,Gastrointestinal cancers - stomach,agree,9,NEO013=9,,,,keep,7.6,7.6,3.91,3.91,1,0.0,0.0,
+C22,Malignant neoplasm of liver,NEO017,Gastrointestinal cancers - liver,split,8,NEO017=7; NEO018=1,C229,NEO017,yes,keep,6.3,6.3,6.73,6.73,3,0.0,0.0,the full code matching the engine name is in our category
+C18,Malignant neoplasm of colon,NEO015,Gastrointestinal cancers - colorectal,agree,10,NEO015=10,,,,keep,6.4,6.4,2.15,2.15,3,0.0,0.0,
+C53,Malignant neoplasm of cervix,NEO032,Female repro system cancers - cervix,agree,4,NEO032=4,,,,keep,4.7,4.7,2.22,2.22,4,0.0,0.0,
+C70,Malignant neoplasm of thyroid,NEO050,Endocrine system cancers - thyroid,wrong,3,NEO048=3,C73,NEO050,yes,keep,3.4,3.4,1.34,1.34,28,0.0,0.0,"code C70 is meninges cancer (NEO048); the engine name is thyroid cancer (C73, NEO050)"
+C91,Lymphoid leukemia,NEO059,Leukemia - acute lymphoblastic leukemia,split,27,NEO064=18; NEO059=3; NEO061=3; NEO063=3,C9190,NEO064,no,blend NEO059+NEO061+NEO063+NEO064,17.0,13.31,3.4,5.58,0,-0.0,0.0,"acute, chronic, hairy cell and other types differ; the name does not decide"
+C85,Non-Hodgkin lymphoma,NEO058,Non-Hodgkin lymphoma,agree,40,NEO058=40,,,,keep,10.9,10.9,6.73,6.73,0,0.0,0.0,
+C67,Malignant neoplasm of bladder,NEO043,Urinary system cancers - bladder,agree,10,NEO043=10,,,,keep,6.8,6.8,2.73,2.73,0,0.0,0.0,
+D69,Immune thrombocytopenic purpura,BLD006,Coagulation and hemorrhagic disorders,agree,12,BLD006=12,,,,keep,4.9,4.9,1.95,1.95,1,0.0,0.0,
+D57,Sickle cell disease,BLD005,Sickle cell trait/anemia,agree,43,BLD005=43,,,,keep,5.3,5.3,0.3,0.3,11,0.0,0.0,
+E03,Hypothyroidism,END001,Thyroid disorders,split,8,END001=7; INJ030=1,E039,END001,yes,keep,4.6,4.6,1.44,1.44,25,0.0,0.0,the full code matching the engine name is in our category
+E04,Toxic nodular goiter,END001,Thyroid disorders,agree,5,END001=5,,,,keep,4.6,4.6,1.44,1.44,3,0.0,0.0,
+E20,Hypoparathyroidism,END015,Oth endocrine disorders,split,10,END015=9; XXX000=1,,,,keep,4.7,4.7,1.23,1.23,9,0.0,0.0,the full code matching the engine name is in our category
+E24,Cushing's syndrome,END015,Oth endocrine disorders,split,7,END015=5; END013=1; INJ030=1,E249,END015,yes,keep,4.7,4.7,1.23,1.23,0,0.0,0.0,the full code matching the engine name is in our category
+E27,Adrenal insufficiency,END015,Oth endocrine disorders,split,9,END015=8; INJ030=1,E2740,END015,yes,keep,4.7,4.7,1.23,1.23,0,0.0,0.0,the full code matching the engine name is in our category
+E21,Hyperparathyroidism,END015,Oth endocrine disorders,agree,6,END015=6,,,,keep,4.7,4.7,1.23,1.23,1,0.0,0.0,
+F31,Bipolar disorder,MBD003,Bipolar and related disorders,split,28,MBD003=23; MBD026=5,F319,MBD003,yes,keep,8.4,8.4,suppressed,suppressed,1,0.0,0.0,the full code matching the engine name is in our category
+F20,Schizophrenia,MBD001,Schizophrenia and oth psychotic disorders,agree,8,MBD001=8,,,,keep,11.7,11.7,0.03,0.03,18,0.0,0.0,
+F90,Attention-deficit hyperactivity disorder,MBD014,Neurodevelopmental disorders,agree,5,MBD014=5,,,,keep,11.1,11.1,suppressed,suppressed,1,0.0,0.0,
+F43,Post-traumatic stress disorder,MBD007,Trauma- and stressor-related disorders,agree,15,MBD007=15,,,,keep,4.8,4.8,suppressed,suppressed,7,0.0,0.0,
+F42,Obsessive-compulsive disorder,MBD006,Obsessive-compulsive and related disorders,agree,6,MBD006=6,,,,keep,9.0,9.0,suppressed,suppressed,0,0.0,0.0,
+F00,Alzheimer's disease,NVS011,Neurocognitive disorders,wrong,0,,G309,NVS011,yes,keep,12.9,12.9,2.2,2.2,1,0.0,0.0,F00 does not exist in ICD-10-CM; Alzheimer disease is G30 (NVS011)
+F06,Delirium,NVS011,Neurocognitive disorders,wrong,12,MBD001=3; MBD002=2; MBD003=2; XXX000=2; MBD004=1; MBD005=1; MBD013=1,F05,NVS011,yes,keep,12.9,12.9,2.2,2.2,1,0.0,0.0,"code F06 is other mental disorders; the engine name is delirium (F05, NVS011)"
+G43,Migraine,NVS010,Headache; including migraine,split,48,NVS010=44; CIR020=4,G43909,NVS010,yes,keep,2.9,2.9,suppressed,suppressed,31,0.0,0.0,the full code matching the engine name is in our category
+G58,Mononeuritis multiplex,NVS015,Polyneuropathies,wrong,4,NVS017=4,G587,NVS017,no,NVS017,9.2,3.0,1.04,suppressed,0,-0.0,-0.0,G58.7 mononeuritis multiplex is NVS017; no G58 code is in NVS015
+G61,Bell's palsy,NVS017,Nerve and nerve root disorders,wrong,6,NVS015=6,G510,NVS017,yes,keep,3.0,3.0,suppressed,suppressed,6,0.0,0.0,"code G61 is inflammatory polyneuropathy (NVS015); the engine name is Bell palsy (G51.0, NVS017)"
+H25,Age-related cataract,EYE002,Cataract and other lens disorders,agree,30,EYE002=30,,,,keep,4.5,4.5,suppressed,suppressed,4,0.0,0.0,
+H10,Acute conjunctivitis,EYE001,Cornea and external disease,agree,72,EYE001=72,,,,keep,5.6,5.6,suppressed,suppressed,15,0.0,0.0,
+H81,Meniere's disease,EAR003,Diseases of inner ear and related conditions,agree,33,EAR003=33,,,,keep,2.6,2.6,suppressed,suppressed,9,0.0,0.0,
+I60,Subarachnoid hemorrhage,CIR021,Acute hemorrhagic cerebrovascular disease,agree,21,CIR021=21,,,,keep,9.7,9.7,16.46,16.46,1,0.0,0.0,
+I70,Atherosclerosis,CIR026,Peripheral and visceral vascular disease,split,246,CIR026=245; XXX000=1,I7090,CIR026,yes,keep,6.1,6.1,1.83,1.83,9,0.0,0.0,the full code matching the engine name is in our category
+I48,Atrial fibrillation,CIR017,Cardiac dysrhythmias,agree,11,CIR017=11,,,,keep,3.3,3.3,1.17,1.17,59,0.0,0.0,
+I09,Rheumatic valvulitis,CIR001,Chronic rheumatic heart disease,split,6,CIR001=5; CIR019=1,I091,CIR001,yes,keep,7.4,7.4,3.61,3.61,0,0.0,0.0,the full code matching the engine name is in our category
+I25,Chronic ischemic heart disease,CIR011,Coronary atherosclerosis/oth heart disease,split,56,CIR011=50; XXX000=3; CIR015=2; CIR027=1,I259,CIR011,yes,keep,4.9,4.9,0.97,0.97,22,0.0,0.0,the full code matching the engine name is in our category
+J47,Bronchiectasis,RSP008,COPD and bronchiectasis,agree,3,RSP008=3,,,,keep,4.3,4.3,1.14,1.14,13,0.0,0.0,
+J90,Pleural effusion,RSP011,Pleurisy/pleural effusion/pulmonary collapse,agree,1,RSP011=1,,,,keep,6.5,6.5,2.37,2.37,7,0.0,0.0,
+R23,Pulmonary nodule,SYM017,Abnormal findings without diagnosis,wrong,7,SYM014=7,R911,SYM017,yes,keep,4.5,4.5,0.74,0.74,3,0.0,0.0,"code R23 is skin changes (SYM014); the engine name is pulmonary nodule (R91.1, SYM017)"
+K21,Gastro-esophageal reflux disease,DIG004,Esophageal disorders,agree,4,DIG004=4,,,,keep,4.3,4.3,1.01,1.01,30,0.0,0.0,
+K64,Hemorrhoids,DIG014,Hemorrhoids,agree,8,DIG014=8,,,,keep,3.8,3.8,suppressed,suppressed,19,0.0,0.0,
+K85,Acute pancreatitis,DIG020,Pancreatic disorders (excluding diabetes),split,24,DIG020=20; INJ030=4,K8590,DIG020,yes,keep,4.4,4.4,0.65,0.65,11,0.0,0.0,the full code matching the engine name is in our category
+K74,Hepatic fibrosis / cirrhosis,DIG019,Oth liver disease,split,11,DIG019=8; XXX000=3,K7460,DIG019,yes,keep,6.1,6.1,4.6,4.6,1,0.0,0.0,the full code matching the engine name is in our category
+K56,Intestinal obstruction,DIG012,Intestinal obstruction and ileus,agree,19,DIG012=19,,,,keep,5.1,5.1,1.54,1.54,0,0.0,0.0,
+K26,Duodenal ulcer,DIG005,Gastroduodenal ulcer,split,9,DIG005=5; DIG021=4,K269,DIG005,yes,keep,5.8,5.8,1.66,1.66,9,0.0,0.0,4 of 9 codes (with bleeding) are DIG021; the name does not decide
+M75,Rotator cuff syndrome,MUS009,Tendon and synovial disorders,split,30,MUS025=15; MUS009=15,M75100,MUS009,yes,keep,3.4,3.4,suppressed,suppressed,15,0.0,0.0,the full code matching the engine name is in our category
+G56,Carpal tunnel syndrome,NVS017,Nerve and nerve root disorders,agree,28,NVS017=28,,,,keep,3.0,3.0,suppressed,suppressed,0,0.0,0.0,
+N17,Acute kidney failure,GEN002,Acute and unspecified renal failure,agree,5,GEN002=5,,,,keep,5.4,5.4,2.28,2.28,10,0.0,0.0,
+N19,Unspecified renal failure,GEN002,Acute and unspecified renal failure,agree,1,GEN002=1,,,,keep,5.4,5.4,2.28,2.28,10,0.0,0.0,
+N41,Prostatitis,GEN013,Inflammatory conditions-male genital organs,agree,7,GEN013=7,,,,keep,4.7,4.7,0.41,0.41,3,0.0,0.0,
+N10,Acute pyelonephritis,GEN004,Urinary tract infections,agree,1,GEN004=1,,,,keep,4.3,4.3,0.52,0.52,14,0.0,0.0,
+O14,Pre-eclampsia,PRG020,Hypertension complicating pregnancy/birth,agree,20,PRG020=20,,,,keep,3.3,3.3,suppressed,suppressed,1,0.0,0.0,
+O15,Eclampsia,PRG020,Hypertension complicating pregnancy/birth,agree,6,PRG020=6,,,,keep,3.3,3.3,suppressed,suppressed,8,0.0,0.0,
+P10,Intracranial birth injury,PNL008,Birth trauma,agree,7,PNL008=7,,,,keep,6.5,6.5,suppressed,suppressed,0,0.0,0.0,
+P58,Neonatal jaundice due to haemolysis,PNL007,Hemolytic jaundice and perinatal jaundice,agree,9,PNL007=9,,,,keep,1.8,1.8,suppressed,suppressed,0,0.0,0.0,
+Q36,Cleft lip,MAL006,Cleft lip or palate,agree,3,MAL006=3,,,,keep,3.9,3.9,suppressed,suppressed,0,0.0,0.0,
+Q37,Cleft palate,MAL006,Cleft lip or palate,agree,8,MAL006=8,,,,keep,3.9,3.9,suppressed,suppressed,0,0.0,0.0,
+S22,Fracture of rib(s),INJ003,"Fracture of torso, init encounter",split,354,INJ039=135; INJ002=90; INJ073=59; INJ040=42; INJ003=28,S2239XA,INJ003,yes,keep,5.5,5.5,1.35,1.35,8,0.0,0.0,the full code matching the engine name is in our category
+S62,Fracture of wrist/hand,INJ004,"Fracture of upper limb, init encounter",split,1911,INJ041=1092; INJ004=546; INJ073=273,S6290XA,INJ004,yes,keep,4.4,4.4,0.46,0.46,2,0.0,0.0,the full code matching the engine name is in our category
+T39,Poisoning by analgesic,INJ022,"Poisoning by drugs, init encounter",split,162,XXX000=54; INJ022=27; INJ059=27; INJ075=27; MBD012=9; MBD027=9; MBD034=9,T391X1A,INJ022,yes,keep,4.4,4.4,4.57,4.57,4,0.0,0.0,the full code matching the engine name is in our category
+T81,Complication following procedure,INJ037,"Complic-oth surg/med care, init encounter",split,234,INJ037=77; INJ072=77; INJ076=77; XXX000=3,T819XXA,INJ037,yes,keep,7.4,7.4,1.78,1.78,2,0.0,0.0,the full code matching the engine name is in our category
+R50,Fever unspecified,SYM002,Fever,split,6,SYM002=4; INJ030=1; XXX000=1,R509,SYM002,yes,keep,3.1,3.1,suppressed,suppressed,91,0.0,0.0,the full code matching the engine name is in our category
+R07,Chest pain,CIR012,Nonspecific chest pain,split,7,SYM013=4; CIR012=3,R079,CIR012,yes,keep,2.1,2.1,0.14,0.14,175,0.0,0.0,the full code matching the engine name is in our category
+R55,Syncope and collapse,SYM001,Syncope,agree,1,SYM001=1,,,,keep,2.7,2.7,0.21,0.21,25,0.0,0.0,
+R70,Elevated erythrocyte sedimentation rate,SYM017,Abnormal findings without diagnosis,agree,2,SYM017=2,,,,keep,4.5,4.5,0.74,0.74,5,0.0,0.0,
+I73,Peripheral vascular disease,CIR026,Peripheral and visceral vascular disease,agree,6,CIR026=6,,,,keep,6.1,6.1,1.83,1.83,9,0.0,0.0,
+I80,Phlebitis and thrombophlebitis,CIR033,Acute phlebitis,agree,39,CIR033=39,,,,keep,4.4,4.4,1.0,1.0,13,0.0,0.0,
+I82,Other venous embolism and thrombosis,CIR033,Acute phlebitis,split,145,CIR033=76; CIR034=69,I8290,CIR033,yes,keep,4.4,4.4,1.0,1.0,7,0.0,0.0,the full code matching the engine name is in our category
+I11,Hypertensive heart disease,CIR008,Hypertens w/complication/secondary hypertens,split,2,CIR019=1; CIR008=1,,,,CIR019,3.5,5.8,0.25,2.67,0,0.0,0.0,"I11.0 with heart failure is CIR019, I11.9 without is CIR008; the name does not decide"
+I12,Hypertensive renal disease,CIR008,Hypertens w/complication/secondary hypertens,wrong,2,GEN003=2,I129,GEN003,no,GEN003,3.5,6.4,0.25,2.6,0,0.0,0.0,both I12 codes are GEN003 chronic kidney disease
+I00,Rheumatic fever without heart involvement,CIR002,Acute rheumatic heart disease,agree,1,CIR002=1,,,,keep,5.1,5.1,suppressed,suppressed,1,0.0,0.0,
+I33,Acute endocarditis,CIR004,Endocarditis and endocardial disease,agree,2,CIR004=2,,,,keep,12.5,12.5,4.21,4.21,2,0.0,0.0,
+I30,Acute pericarditis,CIR006,Pericarditis and pericardial disease,agree,4,CIR006=4,,,,keep,4.9,4.9,1.96,1.96,13,0.0,0.0,
+I49,Other cardiac arrhythmias,CIR017,Cardiac dysrhythmias,split,10,CIR017=8; CIR018=2,I499,CIR017,yes,keep,3.3,3.3,1.17,1.17,46,0.0,0.0,the full code matching the engine name is in our category
+I42,Cardiomyopathy,CIR005,Myocarditis and cardiomyopathy,split,10,CIR005=9; INJ030=1,I429,CIR005,yes,keep,6.1,6.1,2.39,2.39,14,0.0,0.0,the full code matching the engine name is in our category
+I26,Pulmonary embolism,CIR013,Acute pulmonary embolism,split,8,CIR013=6; XXX000=2,I2699,CIR013,yes,keep,4.4,4.4,3.27,3.27,14,0.0,0.0,the full code matching the engine name is in our category
+I77,Other disorders of arteries and arterioles,CIR026,Peripheral and visceral vascular disease,wrong,23,CIR032=14; CIR027=9,I779,CIR032,no,CIR032,6.1,5.9,1.83,2.19,2,-0.4,0.01,I77.9 is CIR032; dissections are CIR027; no I77 code is in CIR026
+J06,Acute upper respiratory infection,RSP006,Other specified upper respiratory infections,agree,2,RSP006=2,J069,RSP006,yes,keep,2.9,2.9,suppressed,suppressed,171,0.0,0.0,
+J10,Influenza due to identified influenza virus,RSP003,Influenza,agree,9,RSP003=9,,,,keep,4.4,4.4,1.46,1.46,29,0.0,0.0,
+J11,Influenza unspecified,RSP003,Influenza,agree,8,RSP003=8,,,,keep,4.4,4.4,1.46,1.46,38,0.0,0.0,
+J96,Respiratory failure,RSP012,Respiratory failure; insufficiency; arrest,agree,12,RSP012=12,,,,keep,6.0,6.0,7.34,7.34,71,0.0,0.0,
+J91,Pleural effusion in conditions classified elsewhere,RSP011,Pleurisy/pleural effusion/pulmonary collapse,wrong,2,XXX000=2,J910,XXX000,no,keep,6.5,6.5,2.37,2.37,10,0.0,0.0,J91 codes cannot be a principal diagnosis; pleural effusion as such (J90) is RSP011
+R31,Hematuria,GEN009,Hematuria,agree,6,GEN009=6,,,,keep,3.9,3.9,suppressed,suppressed,27,0.0,0.0,
+R10,Abdominal and pelvic pain,SYM006,Abdominal pain & oth digestive/abdomen signs,agree,29,SYM006=29,,,,keep,3.1,3.1,0.43,0.43,104,0.0,0.0,
+R51,Headache,NVS010,Headache; including migraine,agree,3,NVS010=3,,,,keep,2.9,2.9,suppressed,suppressed,25,0.0,0.0,
+F10,Alcohol use disorder,MBD017,Alcohol-related disorders,split,58,MBD017=56; MBD026=2,F1020,MBD017,yes,keep,4.6,4.6,0.2,0.2,20,0.0,0.0,the full code matching the engine name is in our category
+F11,Opioid use disorder,MBD018,Opioid-related disorders,split,45,MBD018=43; MBD026=2,F1120,MBD018,yes,keep,5.0,5.0,suppressed,suppressed,17,0.0,0.0,the full code matching the engine name is in our category
+T40,Opioid overdose,INJ022,"Poisoning by drugs, init encounter",split,300,XXX000=90; MBD034=68; INJ022=51; INJ059=51; MBD012=17; MBD027=17; INJ028=2; INJ065=2; INJ075=2,T402X1A,INJ022,yes,keep,4.4,4.4,4.57,4.57,8,0.0,0.0,the full code matching the engine name is in our category
+E66,Obesity,END009,Obesity,split,7,END009=5; INJ030=1; END016=1,E669,END009,yes,keep,1.6,1.6,0.06,0.06,83,0.0,0.0,the full code matching the engine name is in our category
+K70,Alcoholic liver disease,DIG019,Oth liver disease,split,9,DIG019=5; INF007=2; DIG018=2,K709,DIG019,yes,keep,6.1,6.1,4.6,4.6,1,0.0,0.0,the full code matching the engine name is in our category
