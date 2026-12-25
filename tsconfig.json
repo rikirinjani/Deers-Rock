@@ -14,5 +14,6 @@
     "moduleDetection": "force",
   },
   "include": ["src"],
-  "exclude": ["tests", "bin", "dist", "scripts"]
+  "exclude": ["tests", "bin", "dist", "scripts"],
+  "references": [{ "path": "./packages/core" }]
 }

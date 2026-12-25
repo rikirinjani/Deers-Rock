@@ -1,6 +1,7 @@
 {
   "name": "@deers-rock/adapter-us",
   "version": "0.5.0",
+  "private": true,
   "description": "Deer's Rock — US Healthcare Adapter (Medicare, MS-DRG, CPT)",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
