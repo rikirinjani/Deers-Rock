@@ -10,6 +10,9 @@ import {
   type IcdValidationResult, type DrgAssignment,
 } from "./ai-coder.js";
 
+/** ID of an encounter's chart, and its key in `medicalCharts`. */
+export const chartId = (encounterId: string) => `CHART-${encounterId}`;
+
 const CODERS = [
   { name: "AI Coder Alpha", specialty: "internal_medicine", accuracy: 0.92 },
   { name: "AI Coder Beta", specialty: "surgery", accuracy: 0.88 },
@@ -46,7 +49,7 @@ export function medicalRecordsHandler(state: HospitalState, clock: Clock, _queue
   // Create charts for new encounters (always "open" on creation)
   const newlyCreated = new Set<string>();
   for (const encounter of state.encounters.values()) {
-    if (newCharts.has(`CHART-${encounter.id}`)) continue;
+    if (newCharts.has(chartId(encounter.id))) continue;
     const patient = state.patients.get(encounter.patientId);
     if (!patient) continue;
 
@@ -57,7 +60,7 @@ export function medicalRecordsHandler(state: HospitalState, clock: Clock, _queue
       (list, s) => withChartProcedure(list, s, s.completedAt ?? clock.hospitalTimeMs), []);
 
     const chart: MedicalChart = {
-      id: `CHART-${encounter.id}`,
+      id: chartId(encounter.id),
       encounterId: encounter.id,
       patientId: encounter.patientId,
       status: "open",
