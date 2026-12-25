@@ -2,18 +2,8 @@
  * Indonesian disease pool (ICD-10 categories) and its age weighting. Pure data, moved out of
  * generator.ts so the case-mix seam (src/locale) can default to it without an import cycle.
  */
-import type { Gender } from "./schema.js";
-
-export interface ICDMapping {
-  code: string;
-  name: string;
-  minAge: number;
-  maxAge: number;
-  genders: Gender[];
-  weight: number;
-  /** Priority for primary diagnosis selection. Lower = higher priority. Derived from weight (inverse). */
-  priority?: number;
-}
+import type { ICDMapping } from "@deers-rock/core/contracts";
+export type { ICDMapping } from "@deers-rock/core/contracts";
 
 export const ICD10_DIAGNOSES: ICDMapping[] = [
   // ── Existing 52 (preserved) ────────────────────────────────────

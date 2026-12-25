@@ -1,4 +1,6 @@
 import type { Identity, Gender } from "../identity/types.js";
+import type { AgentRole, Shift } from "@deers-rock/core/contracts";
+export type { AgentRole, Shift } from "@deers-rock/core/contracts";
 
 export type DepartmentCode =
   | "IGD" | "LAB" | "RAD" | "FARMASI" | "BEDAH" | "KEPERAWATAN" | "DOKTER"
@@ -9,26 +11,12 @@ export type DepartmentCode =
   | "GIZI_KLINIK" | "FARMASI_KLINIK" | "KESEHATAN_LINGKUNGAN"
   | "MIKROBIOLOGI" | "PATOLOGI" | "CSSD" | "BIOMEDIK" | "PPI";
 
-export type AgentRole =
-  | "dokter_spesialis" | "dokter_umum" | "dokter_gigi"
-  | "perawat" | "perawat_anestesi" | "bidan"
-  | "apoteker" | "asisten_apoteker"
-  | "radiografer" | "analis_lab" | "nutrisionis"
-  | "fisioterapis" | "okupasi_terapis" | "psikolog"
-  | "pekerja_sosial" | "rekam_medis" | "koder"
-  | "kasir" | "staf_keuangan" | "staf_inventaris"
-  | "petugas_kebersihan" | "petugas_keamanan" | "admin"
-  | "sopir_ambulans"
-  | "ahli_mikrobiologi" | "ahli_patologi" | "teknisi_cssd" | "teknisi_biomedik" | "perawat_ppi";
-
 export type Spesialisasi =
   | "Penyakit Dalam" | "Bedah Umum" | "Bedah Saraf" | "Obstetri Ginekologi"
   | "Anak" | "Jantung" | "Saraf" | "Mata" | "THT" | "Kulit Kelamin"
   | "Jiwa" | "Paru" | "Rehabilitasi Medik" | "Anestesi"
   | "Radiologi" | "Patologi Klinik" | "Patologi Anatomi" | "Forensik"
   | "Gigi Mulut" | "Ortodonsia" | "Gizi Klinik";
-
-export type Shift = "pagi" | "siang" | "malam" | "libur";
 
 export type KeadaanKesehatan = "sehat" | "lelah" | "sakit_ringan" | "sakit_berat";
 

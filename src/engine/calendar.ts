@@ -3,33 +3,8 @@
 // 1440 ticks = 1 day
 
 import { getCalendar } from "../locale/registry.js";
-
-export interface CalendarDate {
-  year: number;
-  month: number; // 1-12
-  day: number;
-  hour: number;
-  minute: number;
-  dayOfWeek: number; // 0=Sun, 1=Mon, ...
-  dayName: string;
-  monthName: string;
-  totalDays: number;
-}
-
-export interface InfluxModifier {
-  icdCode: string;
-  weightBoost: number;
-  label: string;
-}
-
-export interface CalendarEvent {
-  name: string;
-  type: "holiday" | "seasonal" | "regular";
-  influxMultiplier: number;
-  influxModifiers: InfluxModifier[];
-  emergencyComplaints: string[];
-  description: string;
-}
+import type { CalendarDate, InfluxModifier, CalendarEvent } from "@deers-rock/core/contracts";
+export type { CalendarDate, InfluxModifier, CalendarEvent } from "@deers-rock/core/contracts";
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];

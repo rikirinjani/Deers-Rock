@@ -7,14 +7,14 @@
     "deers-rock": "./bin/deers-rock.js"
   },
   "scripts": {
-    "build": "tsc",
+    "build": "tsc -b packages/core && tsc",
     "dev": "tsx src/cli/index.ts up 3000",
     "start": "node dist/cli/index.js up",
     "start:env": "node --env-file=.env dist/cli/index.js up",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:ci": "vitest run --pool=threads --poolOptions.threads.singleThread --sequence.shuffle=false",
-    "lint": "tsc --noEmit",
+    "lint": "tsc -b packages/core && tsc --noEmit",
     "verify:facts": "tsx scripts/verify-facts.ts"
   },
   "repository": {

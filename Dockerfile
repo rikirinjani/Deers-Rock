@@ -9,12 +9,16 @@ FROM node:20-slim AS build
 
 WORKDIR /app
 
-# Install ALL deps (dev deps required for tsc) from the lockfile.
+# Install ALL deps (dev deps required for tsc) from the lockfile. npm links a
+# workspace package only if its package.json is there, so that comes first.
 COPY package.json package-lock.json ./
+COPY packages/core/package.json ./packages/core/
 RUN npm ci
 
-# Compile: tsc -> rootDir ./src, outDir ./dist
+# Compile: packages/core first (its type declarations), then rootDir ./src -> outDir ./dist
 COPY tsconfig.json ./
+COPY packages/core/tsconfig.json ./packages/core/
+COPY packages/core/src ./packages/core/src
 COPY src ./src
 RUN npm run build
 
