@@ -193,3 +193,47 @@ export interface IIdentityGenerator {
 **Unchanged:** existing `IPayerSystem`/`ITariffSystem` signatures (the skeleton adapters still compile against them); they are reconciled in 10.2.
 
 **Also fixed:** `packages/core/src/index.ts` re-exported from a non-existent `./src/adapters/` path, so core did not compile; now `./adapters/`.
+
+## Amendment 2 — Package boundaries for productization (2026-12-25, Epic X M10.6)
+
+**Status:** Accepted (owner, 2026-12-25). The tooling, npm workspaces plus TypeScript project references, was decided by the owner on 2026-11-04.
+
+**Why:** The contracts existed twice, in `src` and in `packages/core`, kept equal by a test, because `src` could not import a workspace package. A country pack can only become a package when there is one contract to build against.
+
+**Boundaries and import directions**
+
+| Part | Holds | May import |
+|---|---|---|
+| `packages/core` | the contracts and the types they need; later the registries | nothing from `src` or from an adapter |
+| `packages/adapter-*` | one country pack each | core only, never `src` or another adapter |
+| `src` | the engine and the app | core; adapters only where the country is chosen |
+
+**One declaration per type.** The 45 contract types are declared once, in `packages/core/src/contracts/`. The engine files that used to declare them re-export them with `export type`, so engine imports stay as they were.
+
+**One import path per module.** Another package is imported by its package name, never by a path into its `src`. Otherwise the same file can load twice and its state exists twice: a country set in one copy would not be seen in the other. One test still imports core's source by path (`tests/adapter-procedure-codes.test.ts`); it changes when the old registry goes.
+
+**Contracts have their own entry, `@deers-rock/core/contracts`.** Core's main entry already had 18 of the same names. Three of them mean something different there:
+- `PayerType` in the main entry also has "Unknown". The contracts use the engine's list, without it.
+- `Identity` and `IFormulary` in the main entry have the older shape of the skeleton adapters.
+
+The other 15 are now the same declaration in both entries. New code uses the contracts entry.
+
+**Registries stay in `src` until step 4.** `src/locale/registry.ts` and `src/engine/billing/registry.ts` create the Indonesian classes as defaults, so moving them now would make core depend on the pack that later depends on core. They move with `configureCountry`: core then holds the state without a default, and the app sets Indonesia at start-up.
+
+**To solve before step 3:** the country packs still use engine code at runtime (clock, drug catalogue, diagnosis pool, identity generator and data, world counters). Each of these has to move to core or be passed in before a pack can leave `src`.
+
+**Older `AdapterRegistry` and interfaces in core** (`interfaces.ts`, `system.ts`): not used by the engine. They stay for now, because the skeleton adapters and a test use them. They are removed when the real packs replace the skeletons in step 3; the procedure-code provider is kept. New code does not use them.
+
+**Names ending in `Idr`** (such as `costIdr`) moved unchanged. Renaming them changes API keys and a reference hash, so it is a separate owner decision.
+
+**Build**
+- `packages/core` is built first (`tsc -b packages/core`), then the app with plain `tsc`. `npm run build` and `npm run lint` do both. `tsc -b --noEmit` does not work with this setup (TS6310).
+- In step 2 all imports from core are type-only. The emitted JavaScript stays identical, and tests, `tsx` and the runtime image need no built package. From step 3 on, packages contain running code. Then tests, CI and the runtime image need them built and installed.
+
+**Versioning:** all `@deers-rock/*` packages share one version and are released together while below 1.0. Before the first release, an adapter names the exact core version it was built with, instead of today's `*`. A breaking contract change raises the minor version.
+
+**"Uncalibrated" label:** before any release, the US package says "uncalibrated" in its package description, at the top of its README and in an exported constant that reports can print. `us-v1` is frozen but has open calibration gaps, so the label stays until the owner decides that these are closed.
+
+**Private until the owner decides otherwise:** every package has `"private": true`, which makes `npm publish` refuse.
+
+**Gate for every move:** the Indonesian hashes and the US check are unchanged. For a type-only move the emitted `.js` files are also byte-identical.
