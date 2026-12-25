@@ -30,6 +30,8 @@ export interface DialysisState {
 export function resetDialysisCounters(): void { C().dialysis = 0; }
 
 const DIALYSIS_DX = ["N18", "N17", "N19", "E10", "E11", "I12", "M10"];
+/** Picked with one draw; the order matters for seeded runs. */
+export const COMPLICATIONS = ["Hypotension", "Muscle cramps", "Nausea", "Access site bleeding", "Chest pain"] as const;
 
 export function initDialysisState(): DialysisState {
   return {
@@ -97,7 +99,7 @@ export function dialysisHandler(state: HospitalState, clock: Clock, _queue: Even
       newSessions[si] = { ...s, status: "in_progress", startedAt: clock.hospitalTimeMs };
     }
     if (s.status === "in_progress" && clock.tick % 5 === 0) {
-      const complication = clock.rng() > 0.9 ? (["Hypotension", "Muscle cramps", "Nausea", "Access site bleeding", "Chest pain"].sort(() => clock.rng() - 0.5)[0] ?? null) : null;
+      const complication = clock.rng() > 0.9 ? COMPLICATIONS[Math.floor(clock.rng() * COMPLICATIONS.length)]! : null;
       const mi = newMachines.findIndex(m => m.id === s.machineId);
       if (mi !== -1) newMachines[mi] = { ...newMachines[mi]!, status: "available" };
       newSessions[si] = { ...s, status: "completed", completedAt: clock.hospitalTimeMs, complication };

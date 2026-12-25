@@ -359,3 +359,17 @@ Sources: CMS-1833-F Table 5 (`fy2026-ipps-fr-table-5.zip` from cms.gov, SHA-256 
 | Finance golden 123/50/2000 | `05e3e2568db1179f` | `a8454930c5f27cb5` |
 
 Two bug fixes cause the change, each checked on its own: separate random draws for emergency discharges in the same tick (all five), and "supportive" / "NIV" respiratory orders resolving to a real therapy type (the last two finance values). With both switched off, the E1 CSV and the finance hashes are the old ones. Older freeze records keep the old values: they belong to the older code.
+
+## Regression gates since 2026-12-25 (Indonesian default, owner-accepted)
+
+These replace the finance values of 2026-12-24 above; the two E1 values are unchanged.
+
+| Check | 2026-12-24 | After the ID rename | After the hip fix | Now (dialysis fix) |
+|---|---|---|---|---|
+| E1 `runner.ts 10 1000`, CSV | `f98b38549741ea3e` | same | same | `f98b38549741ea3e` |
+| E1 summary | `27662330dc55a031` | same | same | `27662330dc55a031` |
+| Finance golden 42/60/900 | `b8116db6af17e45e` | `cdef3d0416de5c0b` | same | `cdef3d0416de5c0b` |
+| Finance golden 7/40/1500 | `8f3fa796bbe430a7` | `502bf2ebf77383d7` | same | `502bf2ebf77383d7` |
+| Finance golden 123/50/2000 | `a8454930c5f27cb5` | `0f8c4e98bfa2c445` | `d3687ed28494b7f0` | `0301553e66a002d7` |
+
+Three separate causes. (1) Operations are keyed by our own IDs (`PROC-...`, list in `src/engine/surgery.ts`), and the ID is part of each surgery charge; with the IDs mapped back, the output is byte-identical to 2026-12-24. (2) The hip fracture protocol now orders the hip replacement under its own ID instead of the gallbladder operation's, so it is charged 15,000,000 instead of 12,000,000 IDR (US: 55,000 instead of 28,000 USD). Only the last finance run contains such orders (two). (3) A dialysis complication is picked with one random draw instead of a random sort, whose number of draws depended on the Node version; the later draws of the last finance run shift. All five values are now equal under Node 22.23.2 and Node 26.5.0; before this fix, finance 42/60/900 differed under Node 26.

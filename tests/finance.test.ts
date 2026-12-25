@@ -175,7 +175,7 @@ describe("Pricing (ADR-015 D1)", () => {
   it("table lookups fall back to flat CHARGE_RATES on unknown keys", () => {
     expect(labPrice("NOT-A-TEST")).toBe(250000);
     expect(radiologyPrice("Unknown study")).toBe(500000);
-    expect(surgeryPrice("99999")).toBe(5000000);
+    expect(surgeryPrice("PROC-UNKNOWN")).toBe(5000000);
     expect(dialysisPrice("unknown")).toBe(900000);
     expect(radiotherapyPrice("unknown")).toBe(800000);
     expect(edFee(9)).toBe(400000);
@@ -185,7 +185,7 @@ describe("Pricing (ADR-015 D1)", () => {
   it("known table entries return their concrete IDR prices", () => {
     expect(labPrice("TROP")).toBe(450000);
     expect(radiologyPrice("MRI Lumbar Spine without contrast")).toBe(2500000);
-    expect(surgeryPrice("27130")).toBe(15000000);
+    expect(surgeryPrice("PROC-THA")).toBe(15000000);
     expect(dialysisPrice("hdf")).toBe(1100000);
     expect(radiotherapyPrice("imrt")).toBe(1200000);
     expect(edFee(1)).toBe(400000);

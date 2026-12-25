@@ -68,10 +68,10 @@ export const US_RAD_PRICES: Record<string, number> = {
   "MRI Lumbar Spine without contrast": 4_500,
 };
 
-/** Keyed by the engine's procedure ids (no CPT descriptors are shipped; see ADR-027 Amendment 1). */
+/** Keyed by the engine's own procedure IDs (surgery.ts); no CPT codes or descriptors are shipped (ADR-027 Amendment 1). */
 export const US_SURGERY_PRICES: Record<string, number> = {
-  "47562": 28_000, "44970": 24_000, "49505": 18_000, "27130": 55_000, "27447": 55_000,
-  "44140": 45_000, "43239": 6_500, "45380": 6_500, "38500": 7_500, "19120": 12_000,
+  "PROC-CHOLE": 28_000, "PROC-APPY": 24_000, "PROC-HERNIA": 18_000, "PROC-THA": 55_000, "PROC-TKA": 55_000,
+  "PROC-COLECTOMY": 45_000, "PROC-EGD-BX": 6_500, "PROC-COLO-BX": 6_500, "PROC-NODE-BX": 7_500, "PROC-BREAST": 12_000,
 };
 
 export const US_DIALYSIS_PRICES: Record<string, number> = { hd: 1_200, hdf: 1_500, pd: 900 };

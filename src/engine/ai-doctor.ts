@@ -359,7 +359,7 @@ export function aiDoctorHandler(state: HospitalState, clock: Clock, queue: Event
         }
         case "surgery": {
           if (!existingOrderKeys.has(`physician:${ca.action.label}`)) {
-            const procCode = ca.action.detail ?? "47562";
+            const procCode = ca.action.detail ?? "PROC-CHOLE";
             const order: SurgeryOrder = {
               id: `${keyPrefix}-OR`,
               encounterId: enc.id, patientId: enc.patientId,
