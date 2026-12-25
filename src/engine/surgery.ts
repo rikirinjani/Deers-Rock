@@ -1,7 +1,7 @@
 import type { HospitalState } from "./state-store.js";
 import type { Clock } from "./clock.js";
 import { EventQueue } from "./event-queue.js";
-import type { SurgeryOrder } from "../patient/schema.js";
+import type { MedicalChart, SurgeryOrder } from "../patient/schema.js";
 import { appendCharge } from "./charge-generator.js";
 import { surgeryPrice } from "./price-tables.js";
 
@@ -23,6 +23,25 @@ export const PROCEDURES: { code: string; name: string; icd9Code: string }[] = [
   { code: "PROC-NODE-BX", name: "Lymph Node Biopsy", icd9Code: "40.11" },
   { code: "PROC-BREAST", name: "Breast Mass Excision", icd9Code: "85.21" },
 ];
+
+/**
+ * The operation behind an order: by ID, else by name (an order restored from an older snapshot can carry an ID
+ * this list no longer has). Undefined for an operation without an ID, such as the cataract operation.
+ */
+export function findProcedure(order: Pick<SurgeryOrder, "procedureCode" | "procedureName">) {
+  return PROCEDURES.find(p => p.code === order.procedureCode) ?? PROCEDURES.find(p => p.name === order.procedureName);
+}
+
+type ChartProcedures = MedicalChart["procedures"];
+
+/**
+ * Chart entries plus this operation, under its ICD-9 code (an operation without an ID keeps the order's own code).
+ * One entry per operation, told apart by name: codes can be shared, and older charts can hold an internal ID as code.
+ */
+export function withChartProcedure(procedures: ChartProcedures, order: SurgeryOrder, date: number): ChartProcedures {
+  if (procedures.some(p => p.name === order.procedureName)) return procedures;
+  return [...procedures, { code: findProcedure(order)?.icd9Code ?? order.procedureCode, name: order.procedureName, date }];
+}
 
 export function surgeryHandler(state: HospitalState, clock: Clock, _queue: EventQueue): HospitalState {
   const activeEncounters = Array.from(state.encounters.values()).filter(e => e.status === "active");
@@ -58,9 +77,7 @@ export function surgeryResultHandler(state: HospitalState, clock: Clock, _queue:
   const newCharts = new Map(state.medicalCharts);
   for (const [id, order] of newOrders) {
     if (order.status === "scheduled") {
-      // An order restored from an older snapshot can carry an ID this list no longer has; its name still identifies it.
-      const known = PROCEDURES.find(p => p.code === order.procedureCode) ?? PROCEDURES.find(p => p.name === order.procedureName);
-      const procedureCode = known?.code ?? order.procedureCode;
+      const procedureCode = findProcedure(order)?.code ?? order.procedureCode;
       const updated: SurgeryOrder = {
         ...order,
         procedureCode,
@@ -78,12 +95,8 @@ export function surgeryResultHandler(state: HospitalState, clock: Clock, _queue:
       // Write procedure to chart
       const chart = Array.from(newCharts.values()).find(c => c.encounterId === order.encounterId);
       if (chart) {
-        const icd9Code = known?.icd9Code ?? procedureCode;
-        const proc = { code: icd9Code, name: order.procedureName, date: clock.hospitalTimeMs };
-        // By code and name: two operations that share a code must both stay on the chart.
-        if (!chart.procedures.find(p => p.code === proc.code && p.name === proc.name)) {
-          newCharts.set(chart.id, { ...chart, procedures: [...chart.procedures, proc] });
-        }
+        const procedures = withChartProcedure(chart.procedures, order, clock.hospitalTimeMs);
+        if (procedures !== chart.procedures) newCharts.set(chart.id, { ...chart, procedures });
       }
     }
   }

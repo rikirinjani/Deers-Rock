@@ -3,6 +3,7 @@ import type { Clock } from "./clock.js";
 import { EventQueue } from "./event-queue.js";
 import type { MedicalChart, SurgeryOrder } from "../patient/schema.js";
 import { getProceduresForDiagnosis } from "./ina-cbg.js";
+import { withChartProcedure } from "./surgery.js";
 import {
   validateIcdCode, assignDrg, scoreChartCompleteness,
   recordCoderOutcome, getAllCoderProfiles, initCoderLearningState,
@@ -52,11 +53,8 @@ export function medicalRecordsHandler(state: HospitalState, clock: Clock, _queue
     // Collect completed procedures from surgery orders
     const completedSurgs = Array.from(state.surgeryOrders.values())
       .filter(s => s.encounterId === encounter.id && s.status === "completed");
-    const procedures = completedSurgs.map(s => ({
-      code: s.procedureCode,
-      name: s.procedureName,
-      date: s.completedAt ?? clock.hospitalTimeMs,
-    }));
+    const procedures = completedSurgs.reduce<MedicalChart["procedures"]>(
+      (list, s) => withChartProcedure(list, s, s.completedAt ?? clock.hospitalTimeMs), []);
 
     const chart: MedicalChart = {
       id: `CHART-${encounter.id}`,
