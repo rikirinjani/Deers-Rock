@@ -7,7 +7,7 @@
 import {
   usePayerAssigner, useClaimLifecycle, useChargePolicy, usePriceBook,
   resetPayerAssigner, resetClaimLifecycle, resetChargePolicy, resetPriceBook,
-} from "./registry.js";
+} from "@deers-rock/core";
 import { USPayerAssigner } from "./us-payer.js";
 import { USClaimLifecycle } from "./us-claims.js";
 import { USChargePolicy, USPriceBook } from "./us-prices.js";

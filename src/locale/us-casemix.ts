@@ -21,7 +21,8 @@
  * the remainder to HCUP / CDC NHAMCS volumes continues in M10.5c.
  */
 import type { ICaseMix } from "./contracts.js";
-import { ICD10_DIAGNOSES, type ICDMapping } from "../patient/icd-pool.js";
+import { ICD10_DIAGNOSES } from "@deers-rock/core";
+import type { ICDMapping } from "@deers-rock/core/contracts";
 
 /** Endemic-only in the US: removed from the pool. */
 export const US_EXCLUDED_CODES: readonly string[] = ["A91", "A01", "B50", "A27", "A82", "A95", "A30", "B86", "D55"];

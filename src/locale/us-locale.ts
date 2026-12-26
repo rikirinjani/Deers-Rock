@@ -6,7 +6,7 @@
  * useUSAdapter() (billing) for a full US world. Process-global; call before
  * createWorld, reset afterwards, never mid-run.
  */
-import { useIdentityLocale, useReferralNetwork, useCaseMix, useCalendar, resetCalendar, useFormulary, resetFormulary, useProtocolSet, resetProtocolSet, useShiftSchedule, resetShiftSchedule, useStaffing, resetStaffing, useEdDemand, resetEdDemand, useStayOutcomes, resetStayOutcomes, resetIdentityLocale, resetReferralNetwork, resetCaseMix } from "./registry.js";
+import { useIdentityLocale, useReferralNetwork, useCaseMix, useCalendar, resetCalendar, useFormulary, resetFormulary, useProtocolSet, resetProtocolSet, useShiftSchedule, resetShiftSchedule, useStaffing, resetStaffing, useEdDemand, resetEdDemand, useStayOutcomes, resetStayOutcomes, resetIdentityLocale, resetReferralNetwork, resetCaseMix } from "@deers-rock/core";
 import { USIdentityLocale } from "./us-identity.js";
 import { USReferralNetwork } from "./us-network.js";
 import { USCaseMix } from "./us-casemix.js";

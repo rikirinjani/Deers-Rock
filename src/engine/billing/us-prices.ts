@@ -14,7 +14,7 @@
  * the US clinical content in M10.5b.
  */
 import type { ChargeCategory, RoomClass } from "../../patient/schema.js";
-import { DRUG_CATALOG, findDrug } from "../drug-catalog.js";
+import { DRUG_CATALOG, findDrug } from "@deers-rock/core";
 import { US_NADAC_BY_CODE } from "../../locale/us-nadac.js";
 import type { IChargePolicy, IPriceBook } from "./contracts.js";
 

@@ -16,8 +16,7 @@
 import type { Address, Gender, Identity, MaritalStatus, Religion } from "../identity/types.js";
 import type { IIdentityLocale } from "./contracts.js";
 import { pickState, US_STATE_BY_FIPS } from "./us-geography.js";
-import { SIM_REFERENCE_YEAR } from "../identity/reference-year.js";
-import { C } from "../engine/world-counters.js";
+import { SIM_REFERENCE_YEAR, C } from "@deers-rock/core";
 
 /** Fixed simulation reference year for ages (no wall clock); shared with the Indonesian locale. */
 export const US_REFERENCE_YEAR = SIM_REFERENCE_YEAR;

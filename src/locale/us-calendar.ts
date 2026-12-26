@@ -11,7 +11,7 @@
  */
 import type { CalendarDate, CalendarEvent } from "../engine/calendar.js";
 import type { ICalendar } from "./contracts.js";
-import { isInRange } from "./calendar-util.js";
+import { isInRange } from "@deers-rock/core";
 
 export function usEvents(date: CalendarDate): CalendarEvent[] {
   const events: CalendarEvent[] = [{

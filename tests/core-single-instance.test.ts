@@ -15,6 +15,8 @@ import * as contracts from "@deers-rock/core/contracts";
 import * as locale from "../src/locale/registry.js";
 import * as billing from "../src/engine/billing/registry.js";
 import * as counters from "../src/engine/world-counters.js";
+import * as drugs from "../src/engine/drug-catalog.js";
+import * as icdPool from "../src/patient/icd-pool.js";
 import { configureCountry } from "../src/locale/configure-country.js";
 
 const LOCALE_SLOTS = ["IdentityLocale", "ReferralNetwork", "CaseMix", "Calendar", "Formulary", "ProtocolSet", "ShiftSchedule", "Staffing", "EdDemand", "StayOutcomes"];
@@ -51,6 +53,14 @@ describe("core state exists once (vitest)", () => {
     core.withCounters(mine, () => expect(counters.C()).toBe(mine));
     counters.withCounters(mine, () => expect(core.C()).toBe(mine));
     expect(counters.C()).toBe(core.C());
+  });
+
+  it("the drug catalogue and the diagnosis pool are the same objects on both paths", () => {
+    for (const [name, value] of Object.entries({ ...drugs, ...icdPool })) expect((core as Record<string, unknown>)[name], name).toBe(value);
+    expect(core.activeCatalog()).toBe(core.DRUG_CATALOG);
+    configureCountry("US");
+    expect(core.activeCatalog().length).toBeGreaterThan(core.DRUG_CATALOG.length);
+    expect(drugs.activeCatalog()).toBe(core.activeCatalog());
   });
 
   it("the contracts entry holds no running code", () => {

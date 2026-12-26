@@ -14,3 +14,5 @@ export * from "./rng.js";
 export * from "./reference-year.js";
 export * from "./calendar-util.js";
 export * from "./diagnosis-utils.js";
+export * from "./drug-catalog.js";
+export * from "./icd-pool.js";

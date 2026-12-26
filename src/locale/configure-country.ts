@@ -3,6 +3,9 @@
  * US and half Indonesian. "ID" restores the defaults. Process-global, like the registries it sets: call before
  * createWorld, never mid-run.
  */
+// The registries set the Indonesian defaults that "ID" goes back to; the US pack itself does not load them.
+import "./registry.js";
+import "../engine/billing/registry.js";
 import { useUSLocale, resetLocale } from "./us-locale.js";
 import { useUSAdapter, resetBillingAdapter } from "../engine/billing/us-adapter.js";
 
