@@ -206,7 +206,9 @@ export interface IIdentityGenerator {
 |---|---|---|
 | `packages/core` | the contracts and the types they need; since step 3 also the registry state and the running code that packs and engine share | nothing from `src` or from an adapter |
 | `packages/adapter-*` | one country pack each | core only, never `src` or another adapter |
-| `src` | the engine and the app | core; adapters only where the country is chosen |
+| `src` | the engine and the app | core; adapters only where the country is chosen (one exception, below) |
+
+**Exception (owner decision, 2026-12-26):** only `src/experiment/us-baseline.ts` and `src/experiment/us-ccsr-output.ts` may import US reference data directly from `@deers-rock/adapter-us`, because they are US-only experiments and not part of the engine. Any further file needs a new owner decision. `tests/core-single-instance.test.ts` checks this list.
 
 **One declaration per type.** The contract types (45 in step 2, 50 after step 3) are declared once, in `packages/core/src/contracts/`. The engine files that used to declare them re-export them with `export type`, so engine imports stay as they were.
 

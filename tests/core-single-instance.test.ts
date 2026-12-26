@@ -189,7 +189,7 @@ describe("the country packs are separate packages (ADR-027 Amendment 2)", () => 
   const read = (file: string) => fs.readFileSync(fileURLToPath(new URL(`../${file}`, import.meta.url)), "utf-8");
   const files = (dir: string) => fs.readdirSync(fileURLToPath(new URL(`../${dir}`, import.meta.url)), { recursive: true, encoding: "utf-8" })
     .filter(f => f.endsWith(".ts")).map(f => `${dir}/${f.split(path.sep).join("/")}`);
-  const sources = (file: string) => [...read(file).matchAll(/(?:from|import)\s*\(?\s*"([^"]+)"/g)].map(m => m[1]!);
+  const sources = (file: string) => [...read(file).matchAll(/(?:from|import)\s*\(?\s*["']([^"']+)["']/g)].map(m => m[1]!);
 
   it("the US pack imports only core and its own files", () => {
     const own = files("packages/adapter-us/src");
