@@ -17,6 +17,8 @@ os.chdir(REPO_DIR)
 
 print("\nInstalling dependencies...")
 subprocess.run(["npm", "ci"], check=True, capture_output=True)
+# tsx reads the built workspace packages
+subprocess.run(["npm", "run", "build"], check=True, capture_output=True)
 
 print("\n" + "=" * 60)
 print("  Running Epic II Test Suite")
