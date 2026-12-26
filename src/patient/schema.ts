@@ -156,6 +156,14 @@ export interface Encounter {
    * rng draw. Survives serialization with the encounter object.
    */
   lastRoomDayBilled?: number;
+  /**
+   * Hospital time (ms) at which this encounter's one claim was filed. An encounter is billed at most
+   * once: the claim itself may be pruned (cleanup.ts), this marker stays until the encounter is pruned.
+   * A returned claim is resubmitted in place, so it needs no second filing. Written by billingHandler.
+   */
+  claimFiledAt?: number;
+  /** Hospital time (ms) at which the patient's share of that claim was collected. Written by the cashier. */
+  patientShareCollectedAt?: number;
 }
 
 export interface Bed {

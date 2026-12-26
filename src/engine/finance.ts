@@ -4,6 +4,7 @@ import { EventQueue } from "./event-queue.js";
 import type { Charge, Encounter, InsuranceClaim, Payment, RoomClass, PayerType, ClaimDenialReason } from "../patient/schema.js";
 import { appendCharge } from "./charge-generator.js";
 import { getClaimLifecycle, getChargePolicy, getPayerAssigner } from "./billing/registry.js";
+import { isPatientShareOpen } from "./billing/billed-once.js";
 import type { ClaimContext } from "./billing/contracts.js";
 import { isBoundedStateEnabled } from "./config.js";
 import { getPrimaryDiagnosis } from "./diagnosis-utils.js";
@@ -96,8 +97,11 @@ export function billingHandler(state: HospitalState, clock: Clock, _queue: Event
     if (updatedEncounters !== null) state = { ...state, encounters: updatedEncounters };
   }
 
+  // One claim per encounter. The claimFiledAt marker outlives the claim, which cleanup.ts prunes once settled.
+  // Charges that arrive after filing are not billed: the claim keeps the total it was filed with.
+  let filedEncounters: Map<string, Encounter> | null = null;
   for (const enc of state.encounters.values()) {
-    if (enc.status !== "discharged") continue;
+    if (enc.status !== "discharged" || enc.claimFiledAt !== undefined) continue;
     const claimId = `CLM-${enc.id}`;
     if (newClaims.has(claimId)) continue;
 
@@ -159,7 +163,10 @@ export function billingHandler(state: HospitalState, clock: Clock, _queue: Event
       if (incident) claim.incidentRef = incident.id;
     }
     newClaims.set(claim.id, claim);
+    if (filedEncounters === null) filedEncounters = new Map(state.encounters);
+    filedEncounters.set(enc.id, { ...enc, claimFiledAt: clock.hospitalTimeMs });
   }
+  if (filedEncounters !== null) state = { ...state, encounters: filedEncounters };
 
   // ── ADR-015 D3 (Phase 2): verifying stage — 1 pass between submitted and
   //    adjudicated. Runs every 15 ticks alongside adjudication; moves
@@ -244,7 +251,9 @@ export function billingHandler(state: HospitalState, clock: Clock, _queue: Event
  *      above sums live charges into actualCost/totalCharges, and claims carry
  *      no charge IDs (reference audit: no reader dereferences charge.id or
  *      looks charges up by ID; finance aggregates by encounterId, reports
- *      sum amounts, producers are append-only);
+ *      sum amounts, producers are append-only). An encounter whose claim was
+ *      filed and is gone again counts as terminal: only settled claims are
+ *      pruned, and no second claim will be filed;
  *   3. charge age exceeds the TTL (strictly greater; age == TTL is retained).
  *
  * Age is derived deterministically from `clock` (billedAt is hospital-time ms;
@@ -304,7 +313,7 @@ function pruneAgedCharges(
     if (linked === undefined || linked.length === 0) {
       // No claim yet: charges are still needed for claim totals — retain,
       // unless the encounter record itself is already gone (fully orphaned).
-      if (enc !== undefined) continue;
+      if (enc !== undefined && enc.claimFiledAt === undefined) continue;
     } else if (!linked.every(c => c.status === "paid" || c.status === "denied")) {
       continue;
     }
@@ -316,16 +325,17 @@ function pruneAgedCharges(
 
 function processCashier(state: HospitalState, clock: Clock, encounterType: string): HospitalState {
   let newPayments = new Map(state.payments);
-  const newClaims = new Map(state.insuranceClaims);
+  let newEncounters = state.encounters;
   let newCharges: Map<string, Charge> | null = null;
 
-  for (const [id, claim] of newClaims) {
-    if (claim.status !== "paid" || claim.patientResponsibility <= 0) continue;
+  for (const claim of state.insuranceClaims.values()) {
     const enc = state.encounters.get(claim.encounterId);
-    if (!enc || enc.type !== encounterType) continue;
+    if (!enc || enc.type !== encounterType || !isPatientShareOpen(claim, enc)) continue;
 
+    // The ED and the outpatient cashier can serve two claims of one patient in the same tick.
+    const paymentId = `PAY-${clock.tick}-${claim.patientId}`;
     const payment: Payment = {
-      id: `PAY-${clock.tick}-${claim.patientId}`,
+      id: newPayments.has(paymentId) ? `${paymentId}-${claim.encounterId}` : paymentId,
       encounterId: claim.encounterId,
       patientId: claim.patientId,
       type: clock.rng() > 0.5 ? "cash" : "card",
@@ -334,6 +344,7 @@ function processCashier(state: HospitalState, clock: Clock, encounterType: strin
       note: `Patient responsibility for ${claim.id}`,
     };
     newPayments.set(payment.id, payment);
+    newEncounters = new Map(state.encounters).set(enc.id, { ...enc, patientShareCollectedAt: clock.hospitalTimeMs });
 
     // ADR-015 D9: flip linked charges to paid in the same pass. Charges link
     // to encounters via encounterId (claims carry no charge IDs); no partial
@@ -347,8 +358,8 @@ function processCashier(state: HospitalState, clock: Clock, encounterType: strin
   }
 
   return newCharges !== null
-    ? { ...state, insuranceClaims: newClaims, payments: newPayments, charges: newCharges }
-    : { ...state, insuranceClaims: newClaims, payments: newPayments };
+    ? { ...state, encounters: newEncounters, payments: newPayments, charges: newCharges }
+    : { ...state, encounters: newEncounters, payments: newPayments };
 }
 
 export function edCashierHandler(state: HospitalState, clock: Clock, queue: EventQueue): HospitalState {
