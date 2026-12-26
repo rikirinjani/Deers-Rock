@@ -1,5 +1,5 @@
 /**
- * Epic X M10.6: the counters and the 14 registry slots are module state in
+ * Epic X M10.6: the counters and the 15 registry slots are module state in
  * packages/core. They must exist once, whichever import path is used (the engine,
  * core itself, a country pack); a second copy would give a wrong country or
  * reused IDs without any error.
@@ -24,7 +24,7 @@ import { configureCountry } from "../src/locale/configure-country.js";
 import { assignDrg, validateIcdCode } from "../src/engine/ai-coder.js";
 
 const LOCALE_SLOTS = ["IdentityLocale", "ReferralNetwork", "CaseMix", "Calendar", "Formulary", "ProtocolSet", "ShiftSchedule", "Staffing", "EdDemand", "StayOutcomes"];
-const BILLING_SLOTS = ["ClaimLifecycle", "ChargePolicy", "PayerAssigner", "PriceBook"];
+const BILLING_SLOTS = ["ClaimLifecycle", "ChargePolicy", "PayerAssigner", "PriceBook", "CaseTariff"];
 const SLOTS = [...LOCALE_SLOTS, ...BILLING_SLOTS];
 
 type Fns = Record<string, (v?: unknown) => unknown>;
@@ -86,20 +86,23 @@ describe("core state exists once (vitest)", () => {
     expect(mine.nik).toBe(1);
   });
 
-  it("the case tariff is INA-CBG in both countries and the AI coder reads it", () => {
-    const tariff = core.activeCaseTariff();
-    expect(billing.activeCaseTariff()).toBe(tariff);
-    const results = (["ID", "US"] as const).map(country => {
-      configureCountry(country);
-      expect(core.activeCaseTariff()).toBe(tariff);
-      return indonesia.INA_CBG.map(e => [validateIcdCode(e.icdCode), assignDrg(e.icdCode, ["I50", "I10"], [])]);
+  it("the AI coder groups by the active country's tariff: INA-CBG in Indonesia, MS-DRG in the US", () => {
+    const facts = (code: string) => ({
+      inpatient: true, encounterDxCode: null, chartProcedureCount: 0, chartProcedureNames: [],
+      chartDiagnoses: [{ code, type: "primary" }, { code: "I50", type: "secondary" }, { code: "I10", type: "secondary" }],
     });
-    expect(results[1]).toEqual(results[0]);
-    indonesia.INA_CBG.forEach((e, i) => {
+    for (const e of indonesia.INA_CBG) {
       const codes = [e.icdCode, ...["I50", "I10"].filter(c => c !== e.icdCode)];
       const { sep, level } = indonesia.inferSeverity(codes);
-      expect(results[0]![i]![1], e.icdCode).toMatchObject({ sep, severity: level, tariffIdr: indonesia.lookupCbgTariff(e.icdCode, level)!.tariffIdr });
-    });
+      expect(assignDrg(facts(e.icdCode)), e.icdCode).toMatchObject({ sep, severity: level, tariffIdr: indonesia.lookupCbgTariff(e.icdCode, level)!.tariffIdr });
+    }
+    configureCountry("US");
+    for (const { code } of us.US_DIAGNOSES) {
+      expect(validateIcdCode(code)).toEqual({ code, valid: true });
+      const drg = assignDrg(facts(code))!;
+      expect(drg, code).toMatchObject({ system: "MS-DRG", currency: "USD", group: us.groupStay(facts(code))!.drg });
+      for (const key of ["cbgGroup", "sep", "tariffIdr"]) expect(drg, code).not.toHaveProperty(key);
+    }
   });
 
   it("the contracts entry holds no running code", () => {
@@ -121,7 +124,7 @@ describe("core alone has no country", () => {
     }
     const selected = billing.getPriceBook();
     fresh.usePriceBook(selected);
-    const defaults = { claimLifecycle: billing.getClaimLifecycle(), chargePolicy: billing.getChargePolicy(), payerAssigner: billing.getPayerAssigner(), priceBook: { ...selected } as typeof selected };
+    const defaults = { claimLifecycle: billing.getClaimLifecycle(), chargePolicy: billing.getChargePolicy(), payerAssigner: billing.getPayerAssigner(), priceBook: { ...selected } as typeof selected, caseTariff: billing.getCaseTariff() };
     fresh.registerBillingDefaults(defaults);
     expect(fresh.getPriceBook()).toBe(selected);
     fresh.resetPriceBook();
@@ -181,7 +184,7 @@ describe("core state exists once (plain node, emitted JavaScript)", () => {
       console.log(JSON.stringify(out));
     `);
     const out = execFileSync(process.execPath, ["check.js"], { cwd: dir, encoding: "utf-8" });
-    expect(JSON.parse(out)).toEqual({ ID: 14, US: 14, fromPack: 14, changed: 14, restored: 14, counters: true });
+    expect(JSON.parse(out)).toEqual({ ID: 15, US: 15, fromPack: 15, changed: 15, restored: 15, counters: true });
   });
 });
 

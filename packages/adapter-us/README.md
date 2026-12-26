@@ -10,7 +10,7 @@ It implements the contracts of `@deers-rock/core/contracts` and imports only `@d
 import { useUSLocale, useUSAdapter } from "@deers-rock/adapter-us";
 
 useUSLocale();   // 10 locale slots
-useUSAdapter();  // 4 billing slots
+useUSAdapter();  // 5 billing slots
 ```
 
 Call both before the world is created, never during a run. Inside the app, use `configureCountry("US")`, which does both.

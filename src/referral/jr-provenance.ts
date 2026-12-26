@@ -14,6 +14,7 @@ import type { HospitalState } from "../engine/state-store.js";
 import type { Clock } from "../engine/clock.js";
 import type { EventQueue } from "../engine/event-queue.js";
 import type { AmbulanceDispatch } from "./ambulance.js";
+import { getPayerAssigner } from "../engine/billing/registry.js";
 
 export interface JRIIncident {
   id: string;
@@ -44,7 +45,8 @@ export function initJrState(): JrState {
  * Returns the ICD-10 category of the injury if so, null otherwise.
  */
 export function checkJrTrigger(encounter: { primaryDiagnosis: string; patientId: string; payer?: string }): string | null {
-  if (encounter.payer !== "Jasa Raharja") return null;
+  const trafficPayer = getPayerAssigner().trafficAccidentPayer; // absent in countries without such a scheme
+  if (!trafficPayer || encounter.payer !== trafficPayer) return null;
   const icd = encounter.primaryDiagnosis;
   return icd ? icd.substring(0, 3) : null;
 }

@@ -519,7 +519,29 @@ These replace the finance values of 2026-12-24 above; the two E1 values are unch
 
 Three separate causes. (1) Operations are keyed by our own IDs (`PROC-...`, list in `src/engine/surgery.ts`), and the ID is part of each surgery charge; with the IDs mapped back, the output is byte-identical to 2026-12-24. (2) The hip fracture protocol now orders the hip replacement under its own ID instead of the gallbladder operation's, so it is charged 15,000,000 instead of 12,000,000 IDR (US: 55,000 instead of 28,000 USD). Only the last finance run contains such orders (two). (3) A dialysis complication is picked with one random draw instead of a random sort, whose number of draws depended on the Node version; the later draws of the last finance run shift. All five values are now equal under Node 22.23.2 and Node 26.5.0; before this fix, finance 42/60/900 differed under Node 26.
 
-## US reference runs since 2026-12-26 (owner-accepted)
+## US reference runs since 2026-12-27 (owner-accepted)
+
+`src/experiment/us-baseline.ts --seed 7 --patients 50`, SHA-256 (first 16 characters) of the result as compact JSON without `wallSeconds`, Node 22.23.2. Each new value was run twice.
+
+| Run | Ticks | 2026-12-26 | Now |
+|---|---|---|---|
+| Default (random disasters off) | 7,200 | `115127a312c4aac6` | `317007cbe28ce7ed` |
+| Default (random disasters off) | 14,400 | `be5f4348e8d24b72` | `c6dd9eec66579665` |
+| With `--random-disasters` | 7,200 | `7ab08d36d155405e` | `1017e1b4184920c3` |
+| With `--random-disasters` | 14,400 | `eb0d91803baa1ab4` | `f9fad1c22fda9b00` |
+
+**Cause:** US charts are now coded with MS-DRG instead of INA-CBG, so charts with F10, F11, T40 or K70 no longer stay uncoded and hold up the others, and claims are filed at other times. In all four runs only `prunedClaimSamplePayers` (the payers of the latest claims) differs. The Indonesian values of 2026-12-25 above are unchanged.
+
+### Known limits: do not rely on US payment totals
+
+Two older bugs in the shared finance code are not fixed. They were measured in a US run (seed 7, 7,200 ticks); the code is the same for Indonesian worlds. Fixing them may change the reference values of both countries, so it is a separate owner decision.
+
+- **Claims are filed again after pruning.** Only about 100 claims stay in memory (`MAX_CLAIMS` in `src/engine/cleanup.ts`). When a settled claim is removed while its encounter remains, the same claim is filed and settled again: 1,771 filings for 717 different claims.
+- **The cashier collects the same claim repeatedly.** `processCashier` in `src/engine/finance.ts` does not mark a claim as collected: 4,020 payments for 475 different claims.
+
+Claim counts, claim amounts and patient payments summed over a run are therefore too high unless each claim is counted once.
+
+## US reference runs of 2026-12-26 (history, replaced on 2026-12-27)
 
 `src/experiment/us-baseline.ts --seed 7 --patients 50`, SHA-256 (first 16 characters) of the result as compact JSON without `wallSeconds`, Node 22.23.2. Each new value was run twice.
 

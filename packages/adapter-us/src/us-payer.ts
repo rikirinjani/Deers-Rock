@@ -38,13 +38,16 @@ export const MEDICARE_AGE = 65;
 export class USPayerAssigner implements IPayerAssigner {
   config = { countryCode: "US", currency: "USD", displayName: "United States (Medicare/MS-DRG)", currencyMinorUnits: 2 };
 
+  /** The largest payer below 65, and what assign() answers without a roll. No trafficAccidentPayer: the US has no such scheme here. */
+  readonly fallbackPayer: PayerType = "Private Insurance";
+
   payerMix(): [PayerType, number][] {
     return [["Medicare", 0], ...US_PAYER_MIX_UNDER_65];
   }
 
   assign(patient: PayerPatientFacts, rngDraw?: () => number): PayerType {
     if ((patient.age ?? 0) >= MEDICARE_AGE) return "Medicare";
-    if (!rngDraw) return "Private Insurance";
+    if (!rngDraw) return this.fallbackPayer;
     let r = rngDraw();
     for (const [payer, share] of US_PAYER_MIX_UNDER_65) {
       if (r < share) return payer;

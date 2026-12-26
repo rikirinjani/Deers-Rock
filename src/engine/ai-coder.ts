@@ -2,8 +2,8 @@
  * AI Medical Coder Agent — ADR-018
  *
  * Extends the basic medical-records.ts with:
- *   1. ICD-10 validation (cross-check vs INA-CBG formulary)
- *   2. DRG/CBG assignment with severity inference
+ *   1. ICD-10 validation (cross-check vs the country's case tariff: INA-CBG or MS-DRG)
+ *   2. DRG/CBG assignment by that tariff
  *   3. Chart completeness scoring (diagnoses, procedures, lab/rad coverage)
  *   4. Learning from outcomes (accuracy improves with case volume)
  *
@@ -17,8 +17,8 @@ import type { CoderProfile } from "@deers-rock/core";
 import type { Clock } from "./clock.js";
 import type { MedicalChart } from "../patient/schema.js";
 import { C } from "./world-counters.js";
-import type { SeverityLevel } from "./billing/contracts.js";
-import { activeCaseTariff } from "./billing/registry.js";
+import type { CaseAssignment, CaseFacts, SeverityLevel } from "./billing/contracts.js";
+import { getCaseTariff } from "./billing/registry.js";
 
 // ── Coder definitions with learning state ────────────────────────────────
 export type { CoderProfile } from "@deers-rock/core";
@@ -51,23 +51,14 @@ export interface IcdValidationResult {
   suggestion?: string;
 }
 
-/** Validate an ICD-10 code against the INA-CBG formulary */
+/** Validate an ICD-10 code against the active case tariff */
 export function validateIcdCode(icdCode: string): IcdValidationResult {
-  const entry = activeCaseTariff().lookup(icdCode, "I");
-  if (entry) {
-    const { level } = activeCaseTariff().inferSeverity([icdCode]);
-    return {
-      code: icdCode,
-      valid: true,
-      severity: level,
-      cbgGroup: entry.cbgGroup,
-      tariffIdr: entry.tariffIdr,
-    };
-  }
+  const known = getCaseTariff().diagnosis(icdCode);
+  if (known) return { code: icdCode, valid: true, ...known };
   // Check if it's a known ICD code prefix (3+ chars, starts with letter)
   if (/^[A-Z][0-9][.\d]/.test(icdCode) && icdCode.length >= 3) {
-    // Known format but not in CBG tariff table — valid ICD but no tariff
-    return { code: icdCode, valid: true, warning: "No INA-CBG tariff mapping" };
+    // Known format but not in the tariff — valid ICD but no tariff
+    return { code: icdCode, valid: true, warning: getCaseTariff().noTariffNote };
   }
   // Unknown code
   return {
@@ -82,7 +73,7 @@ function suggestCode(unknown: string): string | undefined {
   // Fuzzy match: try removing trailing chars
   for (let len = unknown.length - 1; len >= 3; len--) {
     const candidate = unknown.substring(0, len);
-    if (activeCaseTariff().lookup(candidate, "I")) return candidate;
+    if (getCaseTariff().diagnosis(candidate)) return candidate;
   }
   return undefined;
 }
@@ -93,39 +84,11 @@ export function validateChartDiagnoses(diagnoses: { code: string; name: string; 
 }
 
 // ── DRG / CBG Assignment ──────────────────────────────────────────────────
-export interface DrgAssignment {
-  cbgGroup: string;
-  severity: SeverityLevel;
-  sep: number;
-  tariffIdr: number;
-  description: string;
-}
+export type DrgAssignment = CaseAssignment;
 
-/** Assign DRG/CBG to a chart based on diagnoses + procedures */
-export function assignDrg(
-  primaryCode: string,
-  secondaryCodes: string[],
-  procedureCodes: string[],
-): DrgAssignment | null {
-  if (!primaryCode) return null;
-  const allCodes = [primaryCode, ...secondaryCodes.filter(c => c !== primaryCode)];
-  const { sep, level } = activeCaseTariff().inferSeverity(allCodes);
-  const entry = activeCaseTariff().lookup(primaryCode, level);
-  if (!entry) return null;
-
-  // Boost severity if surgical procedure matches diagnosis
-  const prog = procedureCodes.length > 0 ? 1 : 0;
-  const boostedSep = Math.min(4, sep + (prog > 0 && sep < 3 ? 1 : 0));
-  const boostedLevel: SeverityLevel = boostedSep >= 3 ? "III" : boostedSep >= 2 ? "II" : "I";
-  const finalEntry = activeCaseTariff().lookup(primaryCode, boostedLevel) ?? entry;
-
-  return {
-    cbgGroup: finalEntry.cbgGroup,
-    severity: boostedLevel,
-    sep: boostedSep,
-    tariffIdr: finalEntry.tariffIdr,
-    description: finalEntry.description,
-  };
+/** Assign the payment group of a case; the rules are the country pack's. */
+export function assignDrg(facts: CaseFacts): DrgAssignment | null {
+  return getCaseTariff().group(facts) ?? null;
 }
 
 // ── Chart Completeness Scorer ─────────────────────────────────────────────
@@ -267,19 +230,21 @@ export function aiCoderHandler(state: HospitalState, clock: Clock, _queue: impor
     if (chart.status !== "open" && chart.status !== "incomplete") continue;
 
     const primaryDx = chart.diagnoses.find(d => d.type === "primary");
-    const secondaryDx = chart.diagnoses.filter(d => d.type === "secondary").map(d => d.code);
-    const procCodes = chart.procedures.map(p => p.code);
+    const encounter = state.encounters.get(chart.encounterId);
 
     // Validate ICD codes
     const validations = validateChartDiagnoses(chart.diagnoses);
     const hasInvalid = validations.some(v => !v.valid);
 
     // Assign DRG
-    const drg = assignDrg(
-      primaryDx?.code ?? "",
-      secondaryDx,
-      procCodes,
-    );
+    const drg = assignDrg({
+      inpatient: encounter?.type === "inpatient",
+      encounterDxCode: encounter?.primaryDiagnosis ?? null,
+      chartDiagnoses: chart.diagnoses,
+      chartProcedureCount: chart.procedures.length,
+      chartProcedureNames: chart.procedures.map(p => p.name),
+    });
+    const codable = drg !== null || (getCaseTariff().codableWithoutGroup && primaryDx !== undefined);
 
     // Score completeness
     const completeness = scoreChartCompleteness(chart, state);
@@ -290,7 +255,7 @@ export function aiCoderHandler(state: HospitalState, clock: Clock, _queue: impor
     const willCode = clock.rng() < coderAccuracy;
 
     let newStatus: MedicalChart["status"] = chart.status;
-    if (willCode && !hasInvalid && drg) {
+    if (willCode && !hasInvalid && codable) {
       newStatus = "coded";
     } else if (hasInvalid) {
       newStatus = "incomplete"; // flag for manual review
@@ -307,11 +272,11 @@ export function aiCoderHandler(state: HospitalState, clock: Clock, _queue: impor
     });
 
     // Record outcome for learning when chart transitions to coded
-    if (learnState && chart.status === "incomplete" && newStatus === "coded" && drg) {
+    if (learnState && chart.status === "incomplete" && newStatus === "coded") {
       recordCoderOutcome(state, {
         coderName,
         icdCode: primaryDx?.code ?? "",
-        assignedDrg: drg.cbgGroup,
+        assignedDrg: drg?.cbgGroup ?? drg?.group ?? "",
         correct: true, // will be updated when outcome is known
         tick: clock.tick,
       });

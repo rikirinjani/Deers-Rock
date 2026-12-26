@@ -14,22 +14,22 @@
 | 6 | Demo script (US and Indonesian world side by side) and client guide | S |
 
 **How steps 3 and 4 were done**
-- Core now holds the running code that both packs and the engine share: random numbers, counters, reference year, base drug catalogue, diagnosis list and the 14 country slots. Each exists once per process (`tests/core-single-instance.test.ts`).
+- Core now holds the running code that both packs and the engine share: random numbers, counters, reference year, base drug catalogue, diagnosis list and the 15 country slots. Each exists once per process (`tests/core-single-instance.test.ts`).
 - `packages/adapter-indonesia` holds the Indonesian pack: identity and region data, referral geography, payers, claims, INA-CBG tariffs, prices, calendar, shifts and the other locale parts. `packages/adapter-us` holds the US pack. Both import core only.
 - `src/locale/registry.ts` and `src/engine/billing/registry.ts` stay in `src`, but only register the Indonesian pack as the default. `configureCountry` is in `src/locale/configure-country.ts`.
-- The AI coder and the layout money model need INA-CBG tariffs outside billing. They read them through core (`activeCaseTariff`). This is not a country slot: US worlds use INA-CBG there too, as before.
+- The AI coder and the layout money model need case tariffs outside billing. They read them through core (`getCaseTariff`). Since 2026-12-26 this is a country slot: INA-CBG in Indonesia, MS-DRG in the US. The layout money model needs INA-CBG packages and refuses to run in US worlds.
 - Build, lint, CI and the runtime image build the packages first. Tests read them from source.
 
 **Left after steps 3 and 4**
 - Step 4: a country setting in the app and API. Today only code can call `configureCountry`.
 - Steps 5 and 6.
-- Indonesian parts that are still active in US worlds: INA-CBG in the AI coder, Puskesmas in discharge planning, the ambulance base region, the "BPJS Kesehatan" fallback in `finance.ts`, IDR in FHIR claims, SIRS and scenario texts. Changing them changes US results, so it is separate work.
+- Indonesian parts that were still active in US worlds: labels, FHIR currency and SIRS were fixed on 2026-12-26, then INA-CBG in the AI coder and the "BPJS Kesehatan" fallback in `finance.ts`. Others remain (separate work).
 - The base drug catalogue and diagnosis list in core are Indonesian data (names, `costIdr`). The US pack is computed from them.
 - The older `AdapterRegistry` class stays in core, because `packages/adapter-khanza` and the procedure-code test use it. `adapter-khanza` does not compile (see ROADMAP 10.6).
 
 **Separate owner decision:** the rename of the `…Idr` fields (see Preconditions). It is not part of any step.
 
-Gate after every move: E1 hashes (`f98b3854…`, `27662330…` since 2026-12-24, before that `084024be…`, `068b07b2…`), three finance-golden hashes, full vitest suite, all byte-identical for the Indonesian default. US check since 2026-12-25: `src/experiment/us-baseline.ts --seed 7 --patients 50`, SHA-256 of the result as compact JSON without `wallSeconds`: `7ab08d36d155405e` with `--ticks 7200` (about half a minute), `eb0d91803baa1ab4` with `--ticks 14400` (about two minutes, includes deaths). Current values: `docs/us-calibration-targets.md`, "Regression gates since 2026-12-25". Since 2026-12-26 these two US values need `--random-disasters`; the default US values are in the same file, "US reference runs since 2026-12-26".
+Gate after every move: E1 hashes (`f98b3854…`, `27662330…` since 2026-12-24, before that `084024be…`, `068b07b2…`), three finance-golden hashes, full vitest suite, all byte-identical for the Indonesian default. US check since 2026-12-25: `src/experiment/us-baseline.ts --seed 7 --patients 50`, SHA-256 of the result as compact JSON without `wallSeconds`, with `--ticks 7200` (about half a minute) and `--ticks 14400` (about two minutes, includes deaths). Current values are in `docs/us-calibration-targets.md`: Indonesian under "Regression gates since 2026-12-25", US under "US reference runs since 2026-12-27". History: until 2026-12-26 the US values were `7ab08d36d155405e` and `eb0d91803baa1ab4`; from 2026-12-26 to 2026-12-27 these two needed `--random-disasters`.
 
 ## End-to-end test plan
 

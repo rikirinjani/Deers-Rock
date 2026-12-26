@@ -21,7 +21,7 @@
  * exactly once for insured payers and never for self-pay.
  */
 import type {
-  ClaimContext, ClaimDraft, DenialCode, IClaimLifecycle, VerificationOutcome,
+  CaseFacts, ClaimContext, ClaimDraft, DenialCode, IClaimLifecycle, VerificationOutcome,
 } from "@deers-rock/core/contracts";
 import { assignMsDrg, drgPayment, hasFamilyProcedure, icdCategory } from "./us-drg.js";
 import type { DrgAssignment } from "./us-drg.js";
@@ -74,6 +74,21 @@ function controlNumber(ctx: ClaimContext): string {
   return `ICN-${ctx.tick}-${String(Math.abs(h) % 1_000_000).padStart(6, "0")}`;
 }
 
+/**
+ * MS-DRG of an inpatient stay, for the claim and for the AI coder's chart. Principal = the diagnosis the patient was
+ * admitted for (it also set the length of stay and death risk), else the chart primary, else the problem-list primary;
+ * every other chart diagnosis is secondary. Surgical only when a charted procedure fits the principal.
+ */
+export function groupStay(
+  facts: Pick<CaseFacts, "encounterDxCode" | "chartDiagnoses" | "chartProcedureNames">,
+  problemListPrimary: string | null = null,
+): DrgAssignment | undefined {
+  const principal = facts.encounterDxCode ?? facts.chartDiagnoses.find(d => d.type === "primary")?.code ?? problemListPrimary;
+  if (!principal) return undefined;
+  const secondary = facts.chartDiagnoses.map(d => d.code).filter(c => icdCategory(c) !== icdCategory(principal));
+  return assignMsDrg([principal, ...secondary], hasFamilyProcedure(principal, facts.chartProcedureNames));
+}
+
 export class USClaimLifecycle implements IClaimLifecycle {
   config = { countryCode: "US", currency: "USD", displayName: "United States (Medicare/MS-DRG)", currencyMinorUnits: 2 };
   readonly verifyEveryTicks = 15;
@@ -81,17 +96,7 @@ export class USClaimLifecycle implements IClaimLifecycle {
 
   private terms(ctx: ClaimContext): USPayerTerms | undefined { return US_TERMS[ctx.payerType]; }
 
-  /**
-   * MS-DRG for the claim. Principal = the diagnosis the patient was admitted for (it also set the
-   * length of stay and death risk), else the chart primary, else the problem-list primary; every
-   * other chart diagnosis is secondary. Surgical only when a charted procedure fits the principal.
-   */
-  drgFor(ctx: ClaimContext): DrgAssignment | undefined {
-    const principal = ctx.encounterDxCode ?? ctx.chartDiagnoses.find(d => d.type === "primary")?.code ?? ctx.patientPrimaryDxCode;
-    if (!principal) return undefined;
-    const secondary = ctx.chartDiagnoses.map(d => d.code).filter(c => icdCategory(c) !== icdCategory(principal));
-    return assignMsDrg([principal, ...secondary], hasFamilyProcedure(principal, ctx.chartProcedureNames));
-  }
+  drgFor(ctx: ClaimContext): DrgAssignment | undefined { return groupStay(ctx, ctx.patientPrimaryDxCode); }
 
   /** Insured claims need a coded chart before the clearinghouse accepts them. */
   canSubmit(ctx: ClaimContext): boolean {

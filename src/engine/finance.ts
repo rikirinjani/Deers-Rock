@@ -105,7 +105,7 @@ export function billingHandler(state: HospitalState, clock: Clock, _queue: Event
     const total = encCharges.reduce((s, c) => s + c.amount, 0);
     if (total === 0) continue;
 
-    const payer = enc.payer ?? "BPJS Kesehatan";
+    const payer = enc.payer ?? getPayerAssigner().fallbackPayer;
 
     const patient = state.patients.get(enc.patientId);
     const chart = Array.from(state.medicalCharts.values()).find(c => c.encounterId === enc.id);
@@ -153,8 +153,8 @@ export function billingHandler(state: HospitalState, clock: Clock, _queue: Event
       resolvedAt: draft.settledAtCreation ? clock.hospitalTimeMs : null,
       privateTier: draft.tierIndex,
     };
-    // Epic IX M9.3: a Jasa Raharja claim is filed under its accident incident.
-    if (payer === "Jasa Raharja" && state._jrState) {
+    // Epic IX M9.3: a traffic-accident claim (Jasa Raharja) is filed under its accident incident.
+    if (payer === getPayerAssigner().trafficAccidentPayer && state._jrState) {
       const incident = getIncidentForEncounter(state._jrState, enc.id);
       if (incident) claim.incidentRef = incident.id;
     }

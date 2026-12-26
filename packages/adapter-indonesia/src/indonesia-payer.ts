@@ -65,13 +65,16 @@ function rollPayerMix(rng: number): PayerType {
 export class IndonesiaPayerAssigner implements IPayerAssigner {
   config = { countryCode: "ID", currency: "IDR", displayName: "Indonesia (BPJS/INA-CBG)", currencyMinorUnits: 0 };
 
+  readonly fallbackPayer: PayerType = "BPJS Kesehatan";
+  readonly trafficAccidentPayer: PayerType = "Jasa Raharja";
+
   payerMix(): [PayerType, number][] { return PAYER_MIX; }
 
   assign(patient: PayerPatientFacts, rngDraw?: () => number, worldSeed?: number): PayerType {
     if (patient.nationality && patient.nationality !== "WNI") return "Self-pay";
     const primaryDiag = getPrimaryDiagnosis(patient);
-    if (primaryDiag && injuryMechanism(patient, primaryDiag.code, worldSeed) === "traffic") return "Jasa Raharja";
+    if (primaryDiag && injuryMechanism(patient, primaryDiag.code, worldSeed) === "traffic") return this.trafficAccidentPayer;
     if (rngDraw) return rollPayerMix(rngDraw());
-    return "BPJS Kesehatan";
+    return this.fallbackPayer;
   }
 }

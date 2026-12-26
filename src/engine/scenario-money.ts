@@ -4,6 +4,7 @@
  * Pure function of a RunRecord (no engine change, no rng). The record is taken from the final
  * state once (`runRecord`) and can be saved as JSON, so every money setting can be recomputed
  * later without re-running the simulation. Scenario path only; the default path never calls it.
+ * Indonesian worlds only: amounts are rupiah, and it refuses to run where the country has no INA-CBG packages.
  *
  * What it counts (per layout, inside the window after warm-up):
  *  - Room revenue by class for payers NOT on an INA-CBG package (private insurance, self-pay,
@@ -29,7 +30,7 @@ import type { HospitalState } from "./state-store.js";
 import type { RoomClass } from "../patient/schema.js";
 import type { AdmissionEntry } from "./scenario-demand.js";
 import type { Closure } from "./scenario-routing.js";
-import { getChargePolicy, activeCaseTariff } from "./billing/registry.js";
+import { getChargePolicy, getCaseTariff } from "./billing/registry.js";
 
 export type SpillRule = "hospital-absorbs" | "patient-pays-difference";
 
@@ -161,7 +162,10 @@ export function reportFromRecord(rec: RunRecord, cfg: MoneyConfig = {}): Scenari
   const paidShare = cfg.bpjsClaimPaidShare ?? 1;
   const cbgPayers = new Set(cfg.cbgPayers ?? ["BPJS Kesehatan", "BPJS Ketenagakerjaan"]);
   const policy = getChargePolicy();
-  const caseTariff = activeCaseTariff();
+  const caseTariff = getCaseTariff();
+  if (!caseTariff.packageAmountIdr) {
+    throw new Error(`The layout money model is not available for ${caseTariff.config.displayName}: it needs INA-CBG package tariffs`);
+  }
   const listPrice = (rc: string) => Math.round(policy.baseRate("room") * policy.roomClassMultiplier(rc));
   const costPerDay = (rc: string) =>
     cfg.costPerBedDayIdr?.[rc as RoomClass] ?? Math.round(listPrice(rc) * (cfg.costRatioOfListRate ?? 0.6));
@@ -192,7 +196,7 @@ export function reportFromRecord(rec: RunRecord, cfg: MoneyConfig = {}): Scenari
     const isPackage = cbgPayers.has(e.payer);
     if (isPackage) {
       if (dischargeTick <= endTick && dischargeTick >= warmup) {
-        const tariff = caseTariff.lookup(e.primaryDiagnosis, caseTariff.inferSeverity(e.diagnosisCodes).level)?.tariffIdr;
+        const tariff = caseTariff.packageAmountIdr(e.primaryDiagnosis, e.diagnosisCodes);
         if (tariff === undefined) bpjsWithoutTariff++;
         else bpjsPackageIdr += tariff * paidShare;
       }
