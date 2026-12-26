@@ -4,12 +4,8 @@
  * structure, coverage and determinism.
  */
 import { describe, it, expect, afterEach } from "vitest";
-import { USIdentityLocale } from "../src/locale/us-identity.js";
-import { usEvents } from "../src/locale/us-calendar.js";
-import { indonesiaEvents } from "../src/locale/indonesia-calendar.js";
-import { US_DIAGNOSES } from "../src/locale/us-casemix.js";
-import { useUSLocale, resetLocale } from "../src/locale/us-locale.js";
-import { useUSAdapter, resetBillingAdapter } from "../src/engine/billing/us-adapter.js";
+import { USIdentityLocale, usEvents, US_DIAGNOSES, useUSLocale, resetLocale, useUSAdapter, resetBillingAdapter } from "@deers-rock/adapter-us";
+import { indonesiaEvents } from "@deers-rock/adapter-indonesia";
 import { getCalendar } from "../src/locale/registry.js";
 import { tickToDate, formatCalendarDate, getActiveEvents, getEventSummary, type CalendarDate } from "../src/engine/calendar.js";
 import { generateAgent, generateAgentPool, resetAgentCounter } from "../src/agent/generator.js";

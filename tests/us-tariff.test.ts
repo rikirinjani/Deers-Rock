@@ -7,15 +7,16 @@
 import { describe, it, expect, afterEach } from "vitest";
 import { readFileSync } from "node:fs";
 import {
-  assignMsDrg, drgPayment, drgCoverage, usSeverity, icdCategory, MEDICARE_BASE_RATE, MEDICARE_OPERATING_RATE, MEDICARE_CAPITAL_RATE,
-} from "../src/engine/billing/us-drg.js";
-import { USClaimLifecycle, US_TERMS } from "../src/engine/billing/us-claims.js";
-import { USPriceBook, USChargePolicy, US_DRUG_PRICES } from "../src/engine/billing/us-prices.js";
-import { useUSAdapter, resetBillingAdapter } from "../src/engine/billing/us-adapter.js";
+  assignMsDrg, drgPayment, drgCoverage, usSeverity, icdCategory, MEDICARE_BASE_RATE, MEDICARE_OPERATING_RATE,
+  MEDICARE_CAPITAL_RATE, USClaimLifecycle, US_TERMS, USPriceBook, USChargePolicy, US_DRUG_PRICES, useUSAdapter,
+  resetBillingAdapter,
+} from "@deers-rock/adapter-us";
 import { getPriceBook, usePriceBook, getChargePolicy } from "../src/engine/billing/registry.js";
-import { INA_CBG, ICD9_PROCEDURES } from "../src/engine/ina-cbg.js";
+import { INA_CBG } from "@deers-rock/adapter-indonesia";
+import { ICD9_PROCEDURES } from "../src/engine/procedure-codes.js";
 import { DRUG_CATALOG } from "../src/engine/drug-catalog.js";
-import { ambulanceFee, labPrice, radiologyPrice, drugPrice, edFee, respiratoryActivationFee, DRUG_PRICES } from "../src/engine/price-tables.js";
+import { ambulanceFee, labPrice, radiologyPrice, drugPrice, edFee, respiratoryActivationFee } from "../src/engine/price-tables.js";
+import { DRUG_PRICES } from "@deers-rock/adapter-indonesia";
 import type { ClaimContext } from "../src/engine/billing/contracts.js";
 import { createWorld, runWorld } from "../src/engine/world.js";
 
@@ -220,7 +221,7 @@ describe("DRG weights follow CMS FY 2026 Table 5 (docs/us-drg-table5-comparison.
 
 describe("Cleft lip and palate DRGs follow the CMS v43.0 manual (M10.5c)", () => {
   it("no repair -> 157-159 dental and oral; lip repair -> 137-138; palate repair -> 143-145", async () => {
-    const { assignMsDrg } = await import("../src/engine/billing/us-drg.js");
+    const { assignMsDrg } = await import("@deers-rock/adapter-us");
     expect(assignMsDrg(["Q36.9"], false)?.drg).toBe("159");
     expect(assignMsDrg(["Q37.5"], false)?.drg).toBe("159");
     expect(assignMsDrg(["Q36.9"], true)?.drg).toBe("138");
@@ -233,7 +234,7 @@ describe("Cleft lip and palate DRGs follow the CMS v43.0 manual (M10.5c)", () =>
 
 describe("CMS NADAC pilot drug prices (docs/us-calibration-targets.md T-DRUG-1)", () => {
   it("94 oral solids use the NADAC rate times the pharmacy markup; every NADAC code exists in the catalogue", async () => {
-    const { US_NADAC } = await import("../src/locale/us-nadac.js");
+    const { US_NADAC } = await import("@deers-rock/adapter-us");
     const { DRUG_CATALOG } = await import("../src/engine/drug-catalog.js");
     const codes = new Set(DRUG_CATALOG.map(d => d.code));
     expect(US_NADAC.length).toBe(94);
@@ -248,9 +249,9 @@ describe("CMS NADAC pilot drug prices (docs/us-calibration-targets.md T-DRUG-1)"
   });
 
   it("36 dose-priced entries (vials, mL doses, orals) price as rate x quantity x markup", async () => {
-    const { US_NADAC_DOSES, US_NADAC } = await import("../src/locale/us-nadac.js");
+    const { US_NADAC_DOSES, US_NADAC } = await import("@deers-rock/adapter-us");
     const { DRUG_CATALOG } = await import("../src/engine/drug-catalog.js");
-    const { US_EXTRA_DRUGS } = await import("../src/locale/us-drugs.js");
+    const { US_EXTRA_DRUGS } = await import("@deers-rock/adapter-us");
     const extra = new Set(US_EXTRA_DRUGS.map(d => d.code));
     const codes = new Set(DRUG_CATALOG.map(d => d.code));
     expect(US_NADAC_DOSES.length).toBe(36);

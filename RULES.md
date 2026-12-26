@@ -41,4 +41,4 @@ All hospital statistics reporting must follow Permenkes 1171/2011 format (RL 1â€
 
 ## Rule 7: Code quality gates
 
-Before any merge: `npm run lint` must pass (it builds `packages/core` first, then type-checks), `npx vitest run` must pass. No exceptions.
+Before any merge: `npm run lint` must pass (it builds `packages/core` and the two country packs first, then type-checks), `npx vitest run` must pass. No exceptions.

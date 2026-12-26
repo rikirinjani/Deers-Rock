@@ -4,7 +4,8 @@
  * trigger (M9.3-BLOCKER-DECISIONS §5), so payer and incident use one rule.
  */
 import { describe, it, expect } from "vitest";
-import { assignPayer, injuryMechanism, P_TRAFFIC_GIVEN_INJURY } from "../src/engine/finance.js";
+import { assignPayer } from "../src/engine/finance.js";
+import { injuryMechanism, P_TRAFFIC_GIVEN_INJURY } from "@deers-rock/adapter-indonesia";
 import { createWorld, runWorld } from "../src/engine/world.js";
 import { getIncidentForEncounter, type JrState } from "../src/referral/jr-provenance.js";
 import type { Patient } from "../src/patient/schema.js";

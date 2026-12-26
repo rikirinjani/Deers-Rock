@@ -4,9 +4,7 @@
 //   npx tsx scripts/us-holdout-compare.ts out-90.json out-91.json ...
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { US_HCUP_CCSR_2023 } from "../src/locale/us-hcup-ccsr.js";
-import { US_ALL_STAY_DEATH_RATE_2023, US_ICD_TO_CCSR, US_MEAN_LOS_DAYS_2023 } from "../src/locale/us-stay-outcomes.js";
-import { US_CCSR_HOLDOUT } from "../src/locale/us-ccsr-holdout.js";
+import { US_HCUP_CCSR_2023, US_ALL_STAY_DEATH_RATE_2023, US_ICD_TO_CCSR, US_MEAN_LOS_DAYS_2023, US_CCSR_HOLDOUT } from "@deers-rock/adapter-us";
 import { MAPPING_AT_DRAW } from "./us-ccsr-holdout-draw.js";
 import type { CcsrSummary, SuppressedSummary } from "../src/experiment/us-ccsr-output.js";
 

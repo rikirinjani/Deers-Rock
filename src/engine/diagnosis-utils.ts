@@ -3,6 +3,8 @@
  * Avoids circular dependency by extracting the common logic.
  */
 import type { Patient } from "../patient/schema.js";
+/** Lives in packages/core (Epic X M10.6), because the payer rules of a country pack need it. */
+export { getPrimaryDiagnosis } from "@deers-rock/core";
 
 /**
  * Select primary diagnosis code using priority-based selection (ADR-021).
@@ -23,25 +25,4 @@ export function selectPrimaryDiagnosisCode(patient: Patient | undefined): string
     return a.code < b.code ? -1 : a.code > b.code ? 1 : 0;
   });
   return activeDx[0]!.code;
-}
-
-/**
- * Get the primary diagnosis object (for finance/payer logic).
- * Accepts partial patient objects (only needs diagnoses + identity).
- */
-export function getPrimaryDiagnosis(patient: { diagnoses: { code: string; name?: string; active: boolean; priority?: number }[] } | undefined): { code: string; name: string } | null {
-  if (!patient) return null;
-  const activeDx = patient.diagnoses.filter(d => d.active);
-  if (activeDx.length === 0) {
-    const fallback = patient.diagnoses[0];
-    return fallback ? { code: fallback.code, name: fallback.name ?? fallback.code } : null;
-  }
-  activeDx.sort((a, b) => {
-    const pa = a.priority ?? 99;
-    const pb = b.priority ?? 99;
-    if (pa !== pb) return pa - pb;
-    return a.code < b.code ? -1 : a.code > b.code ? 1 : 0;
-  });
-  const primary = activeDx[0]!;
-  return { code: primary.code, name: primary.name ?? primary.code };
 }

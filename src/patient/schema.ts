@@ -1,6 +1,6 @@
 import type { Identity } from "../identity/types.js";
-import type { PayerType, Gender } from "@deers-rock/core/contracts";
-export type { PayerType, Gender } from "@deers-rock/core/contracts";
+import type { PayerType, Gender, RoomClass, EngineChargeCategory as ChargeCategory } from "@deers-rock/core/contracts";
+export type { PayerType, Gender, RoomClass, EngineChargeCategory as ChargeCategory } from "@deers-rock/core/contracts";
 
 export interface Patient {
   id: string;
@@ -24,7 +24,7 @@ export interface Patient {
   medications: Medication[];
   /** Epic VI M6.2: morgue ID if deceased; null if alive */
   morgueId: string | null;
-  /** Mechanism of a trauma injury when known (e.g. from a referral or a police report); otherwise derived per patient (finance.ts injuryMechanism). */
+  /** Mechanism of a trauma injury when known (e.g. from a referral or a police report); otherwise derived per patient (injuryMechanism in packages/adapter-indonesia). */
   injuryMechanism?: "traffic" | "other";
 }
 
@@ -157,8 +157,6 @@ export interface Encounter {
    */
   lastRoomDayBilled?: number;
 }
-
-export type RoomClass = "vvip" | "vip" | "kelas-1" | "kelas-2" | "kelas-3" | "icu" | "hcu" | "nicu" | "picu";
 
 export interface Bed {
   id: string;
@@ -304,11 +302,6 @@ export interface MedicalChart {
 }
 
 // ─── Finance / Billing ───
-// ADR-015 D1/D7: "dialysis" and "radiotherapy" added (additive union growth —
-// previously fully-simulated departments that billed zero; no consumer switches
-// exhaustively on this union, grouping is by string).
-export type ChargeCategory = "lab" | "radiology" | "pharmacy" | "surgery" | "room" | "consult" | "emergency" | "respiratory" | "supply" | "administration" | "dialysis" | "radiotherapy" | "ambulance";
-
 export interface Charge {
   id: string;
   encounterId: string;
@@ -330,24 +323,6 @@ export interface Charge {
 export type ClaimDenialReason = "incomplete_coding" | "missing_documents" | "mismatched_icd_cbg" | "invalid_sep" | "coverage_expired" | "invalid_principal_dx" | "procedure_not_documented"
   // Epic X M10.3 (US adapter)
   | "prior_auth_missing" | "medical_necessity" | "out_of_network" | "coverage_inactive" | null;
-
-/**
- * ADR-015 D3 (Epic IX Phase 2): private-insurance tier data table.
- * Replaces the flat 70% coverage with 3 tiers (80/90/100% coverage,
- * 10/5/0% co-pay). No annual policy ceiling in wave 1 (deferred, D10).
- * Tier selection is deterministic — see `selectPrivateTier` in finance.ts.
- */
-export interface PrivateTier {
-  name: string;
-  coverage: number;   // fraction of totalCharges covered (0.80 | 0.90 | 1.00)
-  coPay: number;      // patient out-of-pocket fraction (0.10 | 0.05 | 0.00)
-}
-
-export const PRIVATE_TIERS: PrivateTier[] = [
-  { name: "private-basic",   coverage: 0.80, coPay: 0.10 },
-  { name: "private-standard",coverage: 0.90, coPay: 0.05 },
-  { name: "private-premium", coverage: 1.00, coPay: 0.00 },
-];
 
 export interface InsuranceClaim {
   id: string;
@@ -375,7 +350,7 @@ export interface InsuranceClaim {
   resolvedAt: number | null;
   /**
    * ADR-015 D5: deterministic private-insurance tier index for claims paid
-   * by "Private Insurance" (0-2 into PRIVATE_TIERS). Absent on all other
+   * by "Private Insurance" (0-2 into PRIVATE_TIERS of the Indonesian pack). Absent on all other
    * payers. Computed at claim creation from a string hash of claim.id —
    * zero rng draws (D8).
    */

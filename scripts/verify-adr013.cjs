@@ -1,8 +1,8 @@
 const fs = require('fs');
 const gen = fs.readFileSync('./src/patient/generator.ts', 'utf8');
 const clin = fs.readFileSync('./src/engine/clinical-knowledge.ts', 'utf8');
-const drug = fs.readFileSync('./src/engine/drug-catalog.ts', 'utf8');
-const cbg = fs.readFileSync('./src/engine/ina-cbg.ts', 'utf8');
+const drug = fs.readFileSync('./packages/core/src/drug-catalog.ts', 'utf8');
+const cbg = fs.readFileSync('./packages/adapter-indonesia/src/ina-cbg.ts', 'utf8');
 
 const genCodes = gen.match(/\{ code: "([A-Z]\d{2})"/g).map(s => { const m = s.match(/"([^"]+)"/); return m ? m[1] : ''; }).filter(Boolean);
 const clinCodes = clin.match(/code: "([A-Z]\d{2})"/g).map(s => { const m = s.match(/"([^"]+)"/); return m ? m[1] : ''; }).filter(Boolean);

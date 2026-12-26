@@ -77,6 +77,14 @@ export type PayerType = "BPJS Kesehatan" | "BPJS Ketenagakerjaan" | "Jasa Raharj
   // Epic X M10.3 (US adapter)
   | "Medicare" | "Medicaid" | "TRICARE" | "VA";
 
+export type RoomClass = "vvip" | "vip" | "kelas-1" | "kelas-2" | "kelas-3" | "icu" | "hcu" | "nicu" | "picu";
+
+// ADR-015 D1/D7: "dialysis" and "radiotherapy" added (additive union growth —
+// previously fully-simulated departments that billed zero; no consumer switches
+// exhaustively on this union, grouping is by string).
+/** The categories the engine really bills (`ChargeCategory` in src/patient/schema.ts); the contracts' `ChargeCategory` accepts any string. */
+export type EngineChargeCategory = "lab" | "radiology" | "pharmacy" | "surgery" | "room" | "consult" | "emergency" | "respiratory" | "supply" | "administration" | "dialysis" | "radiotherapy" | "ambulance";
+
 // ---- from src/patient/icd-pool.ts ----
 
 export interface ICDMapping {

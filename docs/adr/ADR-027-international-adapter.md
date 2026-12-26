@@ -190,7 +190,7 @@ export interface IIdentityGenerator {
 
 **Determinism rules:** adapters never use `Math.random` or the wall clock; RNG only via the supplied `rng`, with a draw count that is a pure function of inputs. 10.2 must keep frozen baselines (`vitals-v1`, `clinical-v1`) byte-identical.
 
-**Unchanged:** existing `IPayerSystem`/`ITariffSystem` signatures (the skeleton adapters still compile against them); they are reconciled in 10.2.
+**Unchanged at that time:** existing `IPayerSystem`/`ITariffSystem` signatures. They were removed with the skeleton adapters on 2026-12-26 (Amendment 2).
 
 **Also fixed:** `packages/core/src/index.ts` re-exported from a non-existent `./src/adapters/` path, so core did not compile; now `./adapters/`.
 
@@ -204,31 +204,29 @@ export interface IIdentityGenerator {
 
 | Part | Holds | May import |
 |---|---|---|
-| `packages/core` | the contracts and the types they need; later the registries | nothing from `src` or from an adapter |
+| `packages/core` | the contracts and the types they need; since step 3 also the registry state and the running code that packs and engine share | nothing from `src` or from an adapter |
 | `packages/adapter-*` | one country pack each | core only, never `src` or another adapter |
-| `src` | the engine and the app | core; adapters only where the country is chosen |
+| `src` | the engine and the app | core; adapters only where the country is chosen (one exception, below) |
 
-**One declaration per type.** The 45 contract types are declared once, in `packages/core/src/contracts/`. The engine files that used to declare them re-export them with `export type`, so engine imports stay as they were.
+**Exception (owner decision, 2026-12-26):** only `src/experiment/us-baseline.ts` and `src/experiment/us-ccsr-output.ts` may import US reference data directly from `@deers-rock/adapter-us`, because they are US-only experiments and not part of the engine. Any further file needs a new owner decision. `tests/core-single-instance.test.ts` checks this list.
+
+**One declaration per type.** The contract types (45 in step 2, 50 after step 3) are declared once, in `packages/core/src/contracts/`. The engine files that used to declare them re-export them with `export type`, so engine imports stay as they were.
 
 **One import path per module.** Another package is imported by its package name, never by a path into its `src`. Otherwise the same file can load twice and its state exists twice: a country set in one copy would not be seen in the other. One test still imports core's source by path (`tests/adapter-procedure-codes.test.ts`); it changes when the old registry goes.
 
-**Contracts have their own entry, `@deers-rock/core/contracts`.** Core's main entry already had 18 of the same names. Three of them mean something different there:
-- `PayerType` in the main entry also has "Unknown". The contracts use the engine's list, without it.
-- `Identity` and `IFormulary` in the main entry have the older shape of the skeleton adapters.
+**Contracts have their own entry, `@deers-rock/core/contracts`.** In step 2 core's main entry already had 18 of the same names, and three of them (`PayerType`, `Identity`, `IFormulary`) meant something different there. Those three went with the skeleton adapters in step 3; the billing contract types that the main entry still exports are the same declarations. New code uses the contracts entry.
 
-The other 15 are now the same declaration in both entries. New code uses the contracts entry.
+**Registries (moved 2026-12-26, together with step 3).** Core holds the state without a default, so it depends on no pack. `src/locale/registry.ts` and `src/engine/billing/registry.ts` register the Indonesian pack as the default at start-up, and `configureCountry` selects locale and billing together.
 
-**Registries stay in `src` until step 4.** `src/locale/registry.ts` and `src/engine/billing/registry.ts` create the Indonesian classes as defaults, so moving them now would make core depend on the pack that later depends on core. They move with `configureCountry`: core then holds the state without a default, and the app sets Indonesia at start-up.
+**Solved in step 3:** the country packs used engine code at runtime. The random numbers, drug catalogue, diagnosis pool and world counters moved to core; the identity generator and its data moved into the Indonesian pack. INA-CBG tariffs that the engine needs outside billing are passed in through core.
 
-**To solve before step 3:** the country packs still use engine code at runtime (clock, drug catalogue, diagnosis pool, identity generator and data, world counters). Each of these has to move to core or be passed in before a pack can leave `src`.
-
-**Older `AdapterRegistry` and interfaces in core** (`interfaces.ts`, `system.ts`): not used by the engine. They stay for now, because the skeleton adapters and a test use them. They are removed when the real packs replace the skeletons in step 3; the procedure-code provider is kept. New code does not use them.
+**Older `AdapterRegistry` and interfaces in core:** the interfaces (`interfaces.ts` and those in `system.ts`) were removed in step 3, when the real packs replaced the skeletons. The procedure-code provider is kept. The `AdapterRegistry` class in `system.ts` is still there, because the procedure-code test and `adapter-khanza` use it. New code does not use it.
 
 **Names ending in `Idr`** (such as `costIdr`) moved unchanged. Renaming them changes API keys and a reference hash, so it is a separate owner decision.
 
 **Build**
-- `packages/core` is built first (`tsc -b packages/core`), then the app with plain `tsc`. `npm run build` and `npm run lint` do both. `tsc -b --noEmit` does not work with this setup (TS6310).
-- In step 2 all imports from core are type-only. The emitted JavaScript stays identical, and tests, `tsx` and the runtime image need no built package. From step 3 on, packages contain running code. Then tests, CI and the runtime image need them built and installed.
+- The packages are built first (`tsc -b`, core before the packs), then the app with plain `tsc`. `npm run build` and `npm run lint` do both. `tsc -b --noEmit` does not work with this setup (TS6310).
+- In step 2 all imports from core are type-only. The emitted JavaScript stays identical, and tests, `tsx` and the runtime image need no built package. Since step 3 the packages contain running code: CI, `tsx` and the runtime image need them built and installed. Tests read them from source and need no build.
 
 **Versioning:** all `@deers-rock/*` packages share one version and are released together while below 1.0. Before the first release, an adapter names the exact core version it was built with, instead of today's `*`. A breaking contract change raises the minor version.
 

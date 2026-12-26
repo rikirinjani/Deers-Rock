@@ -4,13 +4,12 @@
  * tests pin structure and determinism, not epidemiological validity.
  */
 import { describe, it, expect, afterEach } from "vitest";
-import { USIdentityLocale, IDENTITY_DRAWS, US_REFERENCE_YEAR, resetMrnCounter } from "../src/locale/us-identity.js";
-import { US_STATES, US_TOTAL_POP, pickState } from "../src/locale/us-geography.js";
-import { USReferralNetwork, US_FACILITIES } from "../src/locale/us-network.js";
-import { IndonesiaReferralNetwork } from "../src/locale/indonesia.js";
-import { useUSLocale, resetLocale } from "../src/locale/us-locale.js";
+import {
+  USIdentityLocale, IDENTITY_DRAWS, US_REFERENCE_YEAR, resetMrnCounter, US_STATES, US_TOTAL_POP, pickState,
+  USReferralNetwork, US_FACILITIES, useUSLocale, resetLocale, useUSAdapter, resetBillingAdapter,
+} from "@deers-rock/adapter-us";
+import { IndonesiaReferralNetwork } from "@deers-rock/adapter-indonesia";
 import { getIdentityLocale, getReferralNetwork } from "../src/locale/registry.js";
-import { useUSAdapter, resetBillingAdapter } from "../src/engine/billing/us-adapter.js";
 import { generatePatient } from "../src/patient/generator.js";
 import { reachableByRoad } from "../src/referral/ambulance.js";
 import { createWorld, runWorld } from "../src/engine/world.js";
@@ -180,7 +179,7 @@ describe("age derivation (clinical-v2 fix)", () => {
 
 describe("US age mix is the Census 2025 population by band (T-DEM-1)", () => {
   it("cumulative shares match the published counts", async () => {
-    const { AGE_BANDS, CENSUS_2025_POP_BY_AGE_BAND } = await import("../src/locale/us-identity.js");
+    const { AGE_BANDS, CENSUS_2025_POP_BY_AGE_BAND } = await import("@deers-rock/adapter-us");
     const total = Object.values(CENSUS_2025_POP_BY_AGE_BAND).reduce((a, b) => a + b, 0);
     expect(total).toBe(341_784_857);
     expect(AGE_BANDS.map(b => Math.round(b[0] * 10_000) / 10_000)).toEqual([0.2107, 0.5730, 0.8109, 1]);

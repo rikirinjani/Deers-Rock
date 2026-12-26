@@ -1,6 +1,5 @@
 import type { HospitalAgent, AgentRole, DepartmentCode, Spesialisasi, AgentPool } from "./types.js";
 import { getIdentityLocale, getStaffing } from "../locale/registry.js";
-import { PROVINCES, STREET_NAMES, getRandomPostalCode } from "../identity/data.js";
 import { assignRoster } from "./roster.js";
 import { C } from "../engine/world-counters.js";
 

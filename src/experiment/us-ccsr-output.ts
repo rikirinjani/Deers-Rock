@@ -2,9 +2,7 @@
  * Per-CCSR-category summary of closed inpatient stays for us-baseline, with the held-out mark (Epic X category hold-out).
  * Pure functions: no RNG, no clock, no engine state.
  */
-import { US_HCUP_CCSR_2023 } from "../locale/us-hcup-ccsr.js";
-import { US_ICD_TO_CCSR, usCcsrOf, usDeathRateSuppressed, usPooledDeathRate } from "../locale/us-stay-outcomes.js";
-import { US_CCSR_HOLDOUT } from "../locale/us-ccsr-holdout.js";
+import { US_HCUP_CCSR_2023, US_ICD_TO_CCSR, usCcsrOf, usDeathRateSuppressed, usPooledDeathRate, US_CCSR_HOLDOUT } from "@deers-rock/adapter-us";
 
 export interface ClosedStay { icd: string; tick: number; losDays: number; died: boolean }
 export interface ScenarioWindow { start: number; end: number }

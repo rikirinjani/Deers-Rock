@@ -10,7 +10,7 @@ import {
 import { createFhirEndpoints } from "../src/api/fhir.js";
 import { DRUG_CATALOG } from "../src/engine/drug-catalog.js";
 import { ICD_PROTOCOLS } from "../src/engine/clinical-knowledge.js";
-import { INA_CBG } from "../src/engine/ina-cbg.js";
+import { INA_CBG } from "@deers-rock/adapter-indonesia";
 
 const PASS = [];
 const FAIL = [];

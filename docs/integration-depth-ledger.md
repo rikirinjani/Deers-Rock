@@ -19,7 +19,7 @@
 
 | # | Source | Regulation | Entries | File(s) | Used By | Notes |
 |---|--------|-----------|---------|---------|---------|-------|
-| 1 | INA-CBG tariff table | PMK 28/2020 RS Tipe A | 71 ICD codes → 71 CBG groups | `ina-cbg.ts` | `billingHandler` in finance.ts | All-inclusive tariff per episode. Every claim checks against this. |
+| 1 | INA-CBG tariff table | PMK 28/2020 RS Tipe A | 71 ICD codes → 71 CBG groups | `packages/adapter-indonesia/src/ina-cbg.ts` | `billingHandler` in finance.ts | All-inclusive tariff per episode. Every claim checks against this. |
 | 2 | ICD clinical protocols | Clinical guidelines | 70 codes | `clinical-knowledge.ts` | `aiDoctorHandler`, `aiNurseHandler` | Maps diagnosis → actions (labs, meds, imaging, consults) |
 | 3 | Payer assignment rules | BPJS/Jasa Raharja law | 5 payer types | `finance.ts:24-27`, `emergency.ts` | `admissionHandler` in markov.ts | Default BPJS; accident ICDs (S06,S72,T14,T20,T63) → Jasa Raharja; foreigners → self-pay |
 | 4 | BPJS claim adjudication | BPJS regulation | 85/10/5 split | `finance.ts:177` | `billingHandler` | 85% approve, 10% returned for coding, 5% deny |
@@ -38,7 +38,7 @@
 
 | # | Source | Regulation | Entries | File(s) | Used By | Notes |
 |---|--------|-----------|---------|---------|---------|-------|
-| 15 | Referral facilities | Referral system network | 35 facilities | `identity/data.ts` | `referralHandler` | Puskesmas, Klinik, RS Tier D/C/B. Network topology for tiered referral. |
+| 15 | Referral facilities | Referral system network | 35 facilities | `packages/adapter-indonesia/src/indonesia-identity-data.ts` | `referralHandler` | Puskesmas, Klinik, RS Tier D/C/B. Network topology for tiered referral. |
 | 16 | Drug contra-indications | Clinical pharmacology | 22 entries | `pharmacy-knowledge.ts:28-47` | `aiPharmacyHandler` | Drug-diagnosis interactions (ACE + CKD, Metformin + renal, etc.) |
 | 17 | Drug dose ranges | Clinical pharmacology | 22 drugs | `pharmacy-knowledge.ts:49-68` | `aiPharmacyHandler` | min/max/maxDaily per drug |
 | 18 | Medication allergen map | Clinical pharmacology | 22 drugs | `pharmacy-knowledge.ts:3-26` | `aiPharmacyHandler` | Drug → allergen group mapping |
@@ -51,7 +51,7 @@
 
 | # | Source | Regulation | Entries | File(s) | Notes |
 |---|--------|-----------|---------|---------|-------|
-| 23 | Province/regency/district data | Indonesian administrative divisions | 38 provinces, ~100 regencies | `identity/data.ts` | Census reference data for patient identity generation. Not used in simulation logic. |
+| 23 | Province/regency/district data | Indonesian administrative divisions | 38 provinces, ~100 regencies | `packages/adapter-indonesia/src/indonesia-identity-data.ts` | Census reference data for patient identity generation. Not used in simulation logic. |
 | 24 | SIRS RL hospital identity | Permenkes 1171/2011 | 1 hospital | `sirs-report.ts:4-22` | RSD Rusa (Deer's Rock Hospital) identity: name, address, accreditation, ownership |
 | 25 | SIRS RL reporting templates | Permenkes 1171/2011 | 6 forms | `sirs-report.ts` | RL1 (hospital profile), RL2a (SDM), RL2b (patient service), RL3 (morbidity), RL4a (surgery), RL4b (delivery) |
 

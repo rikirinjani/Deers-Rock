@@ -5,9 +5,7 @@
  * modelled on standard drug references, not a pharmacist-reviewed table.
  */
 import { describe, it, expect, afterEach } from "vitest";
-import { US_DRUG_INTERACTIONS, US_DRUG_CONTRAINDICATIONS, US_EXTRA_DRUGS } from "../src/locale/us-drugs.js";
-import { US_PROTOCOL_OVERRIDES } from "../src/locale/us-protocols.js";
-import { useUSLocale, resetLocale } from "../src/locale/us-locale.js";
+import { US_DRUG_INTERACTIONS, US_DRUG_CONTRAINDICATIONS, US_EXTRA_DRUGS, US_PROTOCOL_OVERRIDES, useUSLocale, resetLocale } from "@deers-rock/adapter-us";
 import { activeCatalog } from "../src/engine/drug-catalog.js";
 import { checkDrugInteraction, checkDiagnosisContraindication } from "../src/engine/pharmacy-knowledge.js";
 import { resolveActionMed, resolveOrderableMed } from "../src/engine/ai-doctor.js";

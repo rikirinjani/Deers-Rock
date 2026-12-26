@@ -1,10 +1,9 @@
 import { describe, it, expect, afterEach } from "vitest";
 import { getStayOutcomes, resetStayOutcomes } from "../src/locale/registry.js";
-import { useUSLocale, resetLocale } from "../src/locale/us-locale.js";
-import { US_DIAGNOSES } from "../src/locale/us-casemix.js";
-import { US_ICD_TO_CCSR, US_MEAN_LOS_DAYS_2023, USStayOutcomes, usMeanLosDays, usDeathRate, usMeanTierProbability } from "../src/locale/us-stay-outcomes.js";
-import { US_TIER_BY_ICD, US_TIER_GLOBAL } from "../src/locale/us-tier-mix.js";
-import { US_HCUP_CCSR_2023 } from "../src/locale/us-hcup-ccsr.js";
+import {
+  useUSLocale, resetLocale, US_DIAGNOSES, US_ICD_TO_CCSR, US_MEAN_LOS_DAYS_2023, USStayOutcomes, usMeanLosDays,
+  usDeathRate, usMeanTierProbability, US_TIER_BY_ICD, US_TIER_GLOBAL, US_HCUP_CCSR_2023,
+} from "@deers-rock/adapter-us";
 
 afterEach(() => { resetLocale(); resetStayOutcomes(); });
 

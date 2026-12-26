@@ -3,16 +3,16 @@
  * M10.5c; these tests pin structure, coverage and determinism.
  */
 import { describe, it, expect, afterEach } from "vitest";
-import { US_DIAGNOSES, US_EXCLUDED_CODES, US_EXTRA_DIAGNOSES, USCaseMix } from "../src/locale/us-casemix.js";
-import { IndonesiaCaseMix } from "../src/locale/indonesia.js";
+import {
+  US_DIAGNOSES, US_EXCLUDED_CODES, US_EXTRA_DIAGNOSES, USCaseMix, useUSLocale, resetLocale, useUSAdapter,
+  resetBillingAdapter, assignMsDrg,
+} from "@deers-rock/adapter-us";
+import { IndonesiaCaseMix } from "@deers-rock/adapter-indonesia";
 import { ICD10_DIAGNOSES } from "../src/patient/icd-pool.js";
 import { getCaseMix } from "../src/locale/registry.js";
-import { useUSLocale, resetLocale } from "../src/locale/us-locale.js";
-import { useUSAdapter, resetBillingAdapter } from "../src/engine/billing/us-adapter.js";
 import { groupForIcd, NO_ACUTE_SIGNATURE } from "../src/engine/illness-model.js";
 import { ICD_PROTOCOLS } from "../src/engine/clinical-knowledge.js";
 import { resolveOrderableMed } from "../src/engine/ai-doctor.js";
-import { assignMsDrg } from "../src/engine/billing/us-drg.js";
 import { generatePatient, dengueAgeFactor } from "../src/patient/generator.js";
 import { createWorld, runWorld } from "../src/engine/world.js";
 

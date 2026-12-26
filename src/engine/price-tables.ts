@@ -1,20 +1,12 @@
 /**
  * ADR-015 D1/D7 — Item-level price lookups (Epic IX Phase 1).
  *
- * Epic X M10.4: the Indonesian tables moved to billing/indonesia-prices.ts and
+ * Epic X M10.4: the Indonesian tables moved to packages/adapter-indonesia and
  * every lookup now goes through the active IPriceBook (billing/registry.ts), so
  * a country adapter swaps the whole price list. A table miss falls back to the
  * active IChargePolicy flat rate (the old CHARGE_RATES behaviour for Indonesia).
  */
 import { getChargePolicy, getPriceBook } from "./billing/registry.js";
-import { PHARMACY_MARKUP } from "./billing/indonesia-charges.js";
-
-export { PHARMACY_MARKUP };
-export {
-  DRUG_PRICES, LAB_PRICES, RAD_PRICES, SURGERY_PRICES, DIALYSIS_PRICES,
-  RADIOTHERAPY_PRICES, ED_FEE_BY_ACUITY, SPECIALTY_CONSULT_FEES, RESPIRATORY_ACTIVATION_FEE,
-} from "./billing/indonesia-prices.js";
-export type { DialysisSessionType } from "./billing/indonesia-prices.js";
 
 const fallback = (category: Parameters<ReturnType<typeof getChargePolicy>["baseRate"]>[0]) => getChargePolicy().baseRate(category);
 

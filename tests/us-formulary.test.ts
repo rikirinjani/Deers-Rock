@@ -4,16 +4,15 @@
  * is M10.5c. These tests pin structure and that protocols stay prescribable.
  */
 import { describe, it, expect, afterEach } from "vitest";
-import { USFormulary, US_UNAVAILABLE_DRUGS, usanName } from "../src/locale/us-formulary.js";
-import { US_EXTRA_DRUGS, US_SUBSTITUTES } from "../src/locale/us-drugs.js";
+import {
+  USFormulary, US_UNAVAILABLE_DRUGS, usanName, US_EXTRA_DRUGS, US_SUBSTITUTES, USPriceBook, useUSLocale, resetLocale,
+  useUSAdapter, resetBillingAdapter,
+} from "@deers-rock/adapter-us";
 import { activeCatalog, findDrug } from "../src/engine/drug-catalog.js";
 import { centralSupplyInit } from "../src/engine/central-supply.js";
 import { getDoseRange, checkDrugAllergy } from "../src/engine/pharmacy-knowledge.js";
-import { USPriceBook } from "../src/engine/billing/us-prices.js";
-import { IndonesiaFormulary } from "../src/locale/indonesia.js";
+import { IndonesiaFormulary } from "@deers-rock/adapter-indonesia";
 import { getFormulary } from "../src/locale/registry.js";
-import { useUSLocale, resetLocale } from "../src/locale/us-locale.js";
-import { useUSAdapter, resetBillingAdapter } from "../src/engine/billing/us-adapter.js";
 import { DRUG_CATALOG } from "../src/engine/drug-catalog.js";
 import { MEDICATIONS, formularyMedications } from "../src/engine/pharmacy.js";
 import { LABEL_TO_CODE, resolveOrderableMed } from "../src/engine/ai-doctor.js";

@@ -5,9 +5,7 @@
  * illness model's treated course, and that the Indonesian protocols are untouched.
  */
 import { describe, it, expect, afterEach } from "vitest";
-import { US_PROTOCOL_OVERRIDES, USProtocolSet } from "../src/locale/us-protocols.js";
-import { US_DIAGNOSES } from "../src/locale/us-casemix.js";
-import { useUSLocale, resetLocale } from "../src/locale/us-locale.js";
+import { US_PROTOCOL_OVERRIDES, USProtocolSet, US_DIAGNOSES, useUSLocale, resetLocale } from "@deers-rock/adapter-us";
 import { getProtocolSet } from "../src/locale/registry.js";
 import { ICD_PROTOCOLS, mapIcdToActions } from "../src/engine/clinical-knowledge.js";
 import { resolveOrderableMed } from "../src/engine/ai-doctor.js";

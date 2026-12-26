@@ -1,9 +1,8 @@
 /** Epic X M10.5c: US clinical staffing per bed (BLS OEWS 2025 / AHA 2024); Indonesian roster unchanged. */
 import { describe, it, expect, afterEach } from "vitest";
 import { generateAgentPool, resetAgentCounter } from "../src/agent/generator.js";
-import { useUSLocale, resetLocale } from "../src/locale/us-locale.js";
-import { USStaffing, US_STAFF_PER_BED, US_STAFFED_BEDS_2024, US_HOSPITAL_EMPLOYMENT_2025 } from "../src/locale/us-staffing.js";
-import { IndonesiaStaffing } from "../src/locale/indonesia.js";
+import { useUSLocale, resetLocale, USStaffing, US_STAFF_PER_BED, US_STAFFED_BEDS_2024, US_HOSPITAL_EMPLOYMENT_2025 } from "@deers-rock/adapter-us";
+import { IndonesiaStaffing } from "@deers-rock/adapter-indonesia";
 import type { AgentRole } from "../src/agent/types.js";
 
 const lcg = (seed: number) => { let s = seed >>> 0; return () => ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296); };
@@ -48,5 +47,22 @@ describe("staffing seam", () => {
     const roles = Object.keys(US_STAFF_PER_BED) as AgentRole[];
     for (const r of roles) expect(us.headcount(r, 131)).toBe(us.headcount(r, 131));
     expect(new IndonesiaStaffing().headcount("perawat", 131)).toBe(44);
+  });
+
+  it("roles without a US figure get exactly the Indonesian headcount, for any bed count", () => {
+    const us = new USStaffing(), id = new IndonesiaStaffing();
+    const all: Record<AgentRole, true> = {
+      dokter_spesialis: true, dokter_umum: true, dokter_gigi: true, perawat: true, perawat_anestesi: true, bidan: true,
+      apoteker: true, asisten_apoteker: true, radiografer: true, analis_lab: true, nutrisionis: true, fisioterapis: true,
+      okupasi_terapis: true, psikolog: true, pekerja_sosial: true, rekam_medis: true, koder: true, kasir: true,
+      staf_keuangan: true, staf_inventaris: true, petugas_kebersihan: true, petugas_keamanan: true, admin: true,
+      sopir_ambulans: true, ahli_mikrobiologi: true, ahli_patologi: true, teknisi_cssd: true, teknisi_biomedik: true,
+      perawat_ppi: true,
+    };
+    const unsourced = (Object.keys(all) as AgentRole[]).filter(r => US_STAFF_PER_BED[r] === undefined);
+    expect(unsourced).toHaveLength(8);
+    for (const r of unsourced) for (let beds = 0; beds <= 5000; beds++) {
+      if (us.headcount(r, beds) !== id.headcount(r, beds)) expect.fail(`${r} at ${beds} beds`);
+    }
   });
 });

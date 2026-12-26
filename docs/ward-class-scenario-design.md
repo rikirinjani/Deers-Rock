@@ -10,7 +10,7 @@ Let a hospital manager ask "what if we change our room-class mix?" and see the e
 
 - Ward capacity by class is a list in `src/engine/state-store.ts:193-226` (for example Internal Medicine: kelas-1 4, kelas-2 10, kelas-3 16). Whether it can be set from outside the code is **unverified**.
 - Admission picks the first free bed in the specialty's ward, else any free bed (`src/engine/markov.ts:130-133`). The payer is assigned afterwards (`markov.ts:145`). Payer and class are independent.
-- Room charge per day uses the class stamped at admission, multipliers kelas-1 x2, kelas-2 x1.5, kelas-3 x1 (`src/engine/finance.ts:96`, `src/engine/billing/indonesia-charges.ts:20-22`), for every payer.
+- Room charge per day uses the class stamped at admission, multipliers kelas-1 x2, kelas-2 x1.5, kelas-3 x1 (`src/engine/finance.ts:96`, `packages/adapter-indonesia/src/indonesia-charges.ts:19-21`), for every payer.
 - Admissions per tick are capped by the number of free beds (`markov.ts:120`).
 - Not found: payer-to-class routing, BPJS entitlement, spillover, diversion counts, occupancy or revenue by class. How a BPJS claim treats the room charge is **unconfirmed** (claims are paid as INA-CBG packages).
 

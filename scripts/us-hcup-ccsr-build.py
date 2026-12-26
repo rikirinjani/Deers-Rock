@@ -1,4 +1,4 @@
-"""Generates src/locale/us-hcup-ccsr.ts from docs/us-hcup-ccsr-2022-2023.csv (HCUPnet export, 2023 rows).
+"""Generates packages/adapter-us/src/us-hcup-ccsr.ts from docs/us-hcup-ccsr-2022-2023.csv (HCUPnet export, 2023 rows).
 Usage: python -I -X utf8 scripts/us-hcup-ccsr-build.py   (run from the repo root)"""
 import csv
 
@@ -28,5 +28,5 @@ for r in sorted(rows, key=lambda r: r["ccsr"]):
     out.append(f'  {code}: {{ name: "{name}", discharges: {num(d)}, los: {num(r["mean_los_days"])}, deathPct: {num(r["death_pct"])} }},')
 out.append("};")
 out.append("")
-open("src/locale/us-hcup-ccsr.ts", "w", encoding="utf-8", newline="\n").write("\n".join(out))
+open("packages/adapter-us/src/us-hcup-ccsr.ts", "w", encoding="utf-8", newline="\n").write("\n".join(out))
 print(len(rows), "categories")

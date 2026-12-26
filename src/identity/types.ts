@@ -1,26 +1,6 @@
 import type { ReferralFacility } from "@deers-rock/core/contracts";
 export type { Gender, NIK, Address, Identity, Religion, MaritalStatus, ReferralFacility } from "@deers-rock/core/contracts";
 
-export interface ProvinceData {
-  code: string;
-  name: string;
-  ibukota: string;
-  kabupatenKota: RegencyData[];
-}
-
-export interface RegencyData {
-  code: string;
-  name: string;
-  type: "Kabupaten" | "Kota";
-  ibukota: string;
-  districts: DistrictData[];
-}
-
-export interface DistrictData {
-  code: string;
-  name: string;
-}
-
 export interface ReferralLetter {
   id: string;
   patientId: string;

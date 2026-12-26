@@ -1,5 +1,5 @@
 // Epic X: draws the 20 % CCSR category hold-out for the US stay outcomes (owner decision 2026-12-25) and writes
-// src/locale/us-ccsr-holdout.ts. Offline tool, not part of the engine. The rule and the seed were fixed here before
+// packages/adapter-us/src/us-ccsr-holdout.ts. Offline tool, not part of the engine. The rule and the seed were fixed here before
 // any simulated result was read by held-out status. The list is drawn ONCE: the script refuses to overwrite it.
 //
 //   npx tsx scripts/us-ccsr-holdout-draw.ts           draw and write (only when no list exists)
@@ -15,8 +15,7 @@
 // nothing is written and the draw is reported instead of adjusted by hand.
 import { existsSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { US_ICD_TO_CCSR } from "../src/locale/us-stay-outcomes.js";
-import { US_HCUP_CCSR_2023 } from "../src/locale/us-hcup-ccsr.js";
+import { US_ICD_TO_CCSR, US_HCUP_CCSR_2023, US_CCSR_HOLDOUT } from "@deers-rock/adapter-us";
 
 /** US_ICD_TO_CCSR as it was at the draw (six links corrected afterwards, docs/us-ccsr-mapping-review.md). */
 export const MAPPING_AT_DRAW: Readonly<Record<string, string>> = {
@@ -54,13 +53,12 @@ export function drawHoldout(seed = HOLDOUT_SEED) {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const out = fileURLToPath(new URL("../src/locale/us-ccsr-holdout.ts", import.meta.url));
+  const out = fileURLToPath(new URL("../packages/adapter-us/src/us-ccsr-holdout.ts", import.meta.url));
   const d = drawHoldout();
   const pct = (x: number): string => `${(100 * x).toFixed(1)} %`;
   console.log(`${d.codes.length} of ${d.eligible} eligible (${d.mapped} mapped) categories; share of 2023 discharges: ${pct(d.shareOfEligible)} of eligible, ${pct(d.shareOfMapped)} of mapped, ${pct(d.shareOfAll)} of all`);
   for (const c of d.codes) { const s = US_HCUP_CCSR_2023[c]!; console.log(`${c}\t${s.name}\t${s.discharges}\t${s.los}\t${s.deathPct}`); }
   if (process.argv.includes("--check")) {
-    const { US_CCSR_HOLDOUT } = await import("../src/locale/us-ccsr-holdout.js");
     if (JSON.stringify(US_CCSR_HOLDOUT.codes) !== JSON.stringify(d.codes)) { console.error("stored list differs from the draw"); process.exit(1); }
     console.log(`stored list equals the draw (${MAPPING_NOTE})`);
   } else if (d.shareOfEligible < BALANCE_MIN || d.shareOfEligible > BALANCE_MAX) {

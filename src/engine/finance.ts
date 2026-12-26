@@ -5,14 +5,9 @@ import type { Charge, Encounter, InsuranceClaim, Payment, RoomClass, PayerType, 
 import { appendCharge } from "./charge-generator.js";
 import { getClaimLifecycle, getChargePolicy, getPayerAssigner } from "./billing/registry.js";
 import type { ClaimContext } from "./billing/contracts.js";
-import { selectPrivateTier } from "./billing/indonesia-claims.js";
 import { isBoundedStateEnabled } from "./config.js";
-import { PRIVATE_TIERS } from "../patient/schema.js";
 import { getPrimaryDiagnosis } from "./diagnosis-utils.js";
 import { getIncidentForEncounter } from "../referral/jr-provenance.js";
-
-export { P_TRAFFIC_GIVEN_INJURY, injuryMechanism, PAYER_MIX } from "./billing/indonesia-payer.js";
-export type { InjuryMechanism } from "./billing/indonesia-payer.js";
 
 const JR_TICK_CAP = 30 * 24 * 60; // 30-day Jasa Raharja treatment cap (in ticks / minutes)
 
@@ -34,9 +29,6 @@ export function assignPayer(
     rngDraw, worldSeed,
   );
 }
-
-/** Re-exported: moved to billing/indonesia-claims.ts (Epic X M10.2). */
-export { selectPrivateTier };
 
 const PAYERS = ["BPJS Kesehatan", "BPJS Ketenagakerjaan", "Private Insurance A", "Private Insurance B", "Self-pay"];
 

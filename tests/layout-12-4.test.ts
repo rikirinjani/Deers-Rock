@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { layoutFor, runOne, type RunFile } from "../src/experiment/layout-12-4.js";
 import { buildReport, crossing, pairRuns, sensitivityGrid, effectiveRouting, baseOf } from "../src/experiment/layout-12-4-report.js";
-import { INA_CBG } from "../src/engine/ina-cbg.js";
+import { INA_CBG } from "@deers-rock/adapter-indonesia";
 
 const DAY = 1440;
 const dx = INA_CBG[0]!.icdCode;

@@ -1,7 +1,7 @@
 const fs = require('fs');
 const genSrc = fs.readFileSync('./src/patient/generator.ts', 'utf8');
 const clinSrc = fs.readFileSync('./src/engine/clinical-knowledge.ts', 'utf8');
-const cbgSrc = fs.readFileSync('./src/engine/ina-cbg.ts', 'utf8');
+const cbgSrc = fs.readFileSync('./packages/adapter-indonesia/src/ina-cbg.ts', 'utf8');
 
 // Extract all ICD codes from generator
 const genCodes = genSrc.match(/\{ code: "([A-Z]\d{2})"/g).map(s => {

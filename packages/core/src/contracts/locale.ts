@@ -2,7 +2,7 @@
  * Locale contracts (Epic X M10.5a): the country-specific parts of patient
  * identity and of the referral/transfer network, behind interfaces so the
  * engine does not hard-code Indonesian geography. Types only; the active pack is
- * held by src/locale/registry.ts.
+ * held by registry/locale.ts.
  *
  * Determinism: implementations draw only from the rng they are given and use
  * no wall clock. Draw counts are a pure function of inputs.

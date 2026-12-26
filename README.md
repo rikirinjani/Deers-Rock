@@ -61,7 +61,7 @@ npm start          # starts on http://localhost:3000
 npm start -- 4000  # custom port
 ```
 
-Type check with `npm run lint`. It builds the type declarations of `packages/core` first; a bare `npx tsc --noEmit` fails in a fresh clone until `npm run lint` or `npm run build` has run once, and after a change in `packages/core` it needs another run.
+Type check with `npm run lint`. It builds `packages/core`, `packages/adapter-indonesia` and `packages/adapter-us` first; a bare `npx tsc --noEmit` fails in a fresh clone until `npm run lint` or `npm run build` has run once, and after a change in one of the three it needs another run. The same holds for running TypeScript directly with `npx tsx` (`npm run dev` builds them itself). Tests read the packages from source and need no build.
 
 ## Time Scale
 
@@ -210,7 +210,7 @@ Agents follow rule-based decision trees (not reinforcement learning). The `DR_FR
 - **Constitution** with amendment process
 - **Determinism gate** — SHA-256 equality check on journal/snapshots
 - **Invariant validator** — 5 environment-gated state invariants
-- **Monorepo structure** — separate adapter packages for country-specific logic
+- **Monorepo structure** — `packages/core` (contracts and shared code), `packages/adapter-indonesia` (default country pack), `packages/adapter-us` (US country pack, uncalibrated); the engine and the app are in `src`
 
 ## License
 

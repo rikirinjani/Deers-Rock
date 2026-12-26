@@ -1,7 +1,6 @@
 import type { HospitalState } from "./state-store.js";
 import type { Clock } from "./clock.js";
 import type { Charge, ChargeCategory } from "../patient/schema.js";
-import { CHARGE_RATES, ROOM_CLASS_MULTIPLIER } from "./billing/indonesia-charges.js";
 import { getChargePolicy } from "./billing/registry.js";
 import { C } from "./world-counters.js";
 
@@ -78,4 +77,4 @@ export function appendCharge(
   return charges;
 }
 
-export { CHARGE_RATES, ROOM_CLASS_MULTIPLIER, ADMIN_TARIFF };
+export { ADMIN_TARIFF };

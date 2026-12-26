@@ -2,7 +2,7 @@ import type { HospitalState } from "./state-store.js";
 import type { Clock } from "./clock.js";
 import { EventQueue } from "./event-queue.js";
 import type { MedicalChart, SurgeryOrder } from "../patient/schema.js";
-import { getProceduresForDiagnosis } from "./ina-cbg.js";
+import { getProceduresForDiagnosis } from "./procedure-codes.js";
 import { withChartProcedure } from "./surgery.js";
 import {
   validateIcdCode, assignDrg, scoreChartCompleteness,

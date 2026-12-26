@@ -1,5 +1,5 @@
 # Keep the build context minimal: the image only needs
-# package.json, package-lock.json, tsconfig.json, packages/core/, src/, public/, LICENSE.
+# package.json, package-lock.json, tsconfig.json, packages/{core,adapter-indonesia,adapter-us}/, src/, public/, LICENSE.
 
 # VCS / CI
 .git
@@ -8,8 +8,8 @@
 .railway
 
 # Build artifacts (rebuilt inside the image)
-node_modules
-dist
+**/node_modules
+**/dist
 
 # Runtime state / local databases
 *.db

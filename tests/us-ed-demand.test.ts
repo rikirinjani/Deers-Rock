@@ -1,7 +1,6 @@
 import { describe, it, expect, afterEach } from "vitest";
-import { useUSLocale, resetLocale } from "../src/locale/us-locale.js";
+import { useUSLocale, resetLocale, USEdDemand, US_ED_VISITS_PER_BED_PER_DAY } from "@deers-rock/adapter-us";
 import { getEdDemand } from "../src/locale/registry.js";
-import { USEdDemand, US_ED_VISITS_PER_BED_PER_DAY } from "../src/locale/us-ed-demand.js";
 
 afterEach(() => resetLocale());
 

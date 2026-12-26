@@ -1,6 +1,8 @@
 import { describe, it, expect } from "vitest";
-import { US_HCUP_CCSR_2023 } from "../src/locale/us-hcup-ccsr.js";
-import { POOLED_MIN_PUBLISHED, US_ALL_STAY_DEATH_RATE_2023, US_ICD_TO_CCSR, USStayOutcomes, usDeathRateSuppressed, usMeanTierProbability, usPooledDeathRate } from "../src/locale/us-stay-outcomes.js";
+import {
+  US_HCUP_CCSR_2023, POOLED_MIN_PUBLISHED, US_ALL_STAY_DEATH_RATE_2023, US_ICD_TO_CCSR, USStayOutcomes,
+  usDeathRateSuppressed, usMeanTierProbability, usPooledDeathRate,
+} from "@deers-rock/adapter-us";
 import { summariseByCcsr, summariseSuppressed } from "../src/experiment/us-ccsr-output.js";
 import { report, type BaselineFile } from "../scripts/us-holdout-compare.js";
 import { addedDeaths, expectedExtra } from "../scripts/us-suppressed-deaths.js";
