@@ -192,5 +192,7 @@ export function usEvents(date: CalendarDate): CalendarEvent[] {
 export class USCalendar implements ICalendar {
   config = { countryCode: "US", displayName: "United States" };
   timeZoneLabel = "ET";
+  /** Off by default (owner decision 2026-12-26, docs/us-calibration-targets.md); pass true to reproduce earlier US results. */
+  constructor(readonly randomDisasters = false) {}
   events(date: CalendarDate): CalendarEvent[] { return usEvents(date); }
 }

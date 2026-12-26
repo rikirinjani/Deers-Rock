@@ -2,6 +2,7 @@ import type { HospitalState } from "./state-store.js";
 import type { Clock } from "./clock.js";
 import { EventQueue } from "./event-queue.js";
 import { C } from "./world-counters.js";
+import { getCalendar } from "../locale/registry.js";
 
 export type ScenarioType = "earthquake" | "forest_fire" | "sunken_ship" | "pandemic" | "industrial_accident" | "mass_casualty" | "tsunami";
 
@@ -186,7 +187,8 @@ export function scenarioHandler(state: HospitalState, clock: Clock, _queue: Even
       // No macro disaster — normal DR scenario spawning
       cooldown++;
 
-      for (const def of SCENARIO_DEFS) {
+      // A country can switch random spawning off (US default); the handler has its own rng sub-stream, so skipping the draws moves nothing else.
+      for (const def of getCalendar().randomDisasters === false ? [] : SCENARIO_DEFS) {
         if (clock.tick < def.minTick) continue;
         const prob = def.baseProbability * (1 + cooldown / 500);
         if (clock.rng() < prob) {

@@ -29,7 +29,7 @@
 
 **Separate owner decision:** the rename of the `…Idr` fields (see Preconditions). It is not part of any step.
 
-Gate after every move: E1 hashes (`f98b3854…`, `27662330…` since 2026-12-24, before that `084024be…`, `068b07b2…`), three finance-golden hashes, full vitest suite, all byte-identical for the Indonesian default. US check since 2026-12-25: `src/experiment/us-baseline.ts --seed 7 --patients 50`, SHA-256 of the result as compact JSON without `wallSeconds`: `7ab08d36d155405e` with `--ticks 7200` (about half a minute), `eb0d91803baa1ab4` with `--ticks 14400` (about two minutes, includes deaths). Current values: `docs/us-calibration-targets.md`, "Regression gates since 2026-12-25".
+Gate after every move: E1 hashes (`f98b3854…`, `27662330…` since 2026-12-24, before that `084024be…`, `068b07b2…`), three finance-golden hashes, full vitest suite, all byte-identical for the Indonesian default. US check since 2026-12-25: `src/experiment/us-baseline.ts --seed 7 --patients 50`, SHA-256 of the result as compact JSON without `wallSeconds`: `7ab08d36d155405e` with `--ticks 7200` (about half a minute), `eb0d91803baa1ab4` with `--ticks 14400` (about two minutes, includes deaths). Current values: `docs/us-calibration-targets.md`, "Regression gates since 2026-12-25". Since 2026-12-26 these two US values need `--random-disasters`; the default US values are in the same file, "US reference runs since 2026-12-26".
 
 ## End-to-end test plan
 

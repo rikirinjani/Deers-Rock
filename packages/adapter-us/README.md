@@ -15,4 +15,6 @@ useUSAdapter();  // 4 billing slots
 
 Call both before the world is created, never during a run. Inside the app, use `configureCountry("US")`, which does both.
 
+Random disasters are off in US worlds. `useCalendar(new USCalendar(true))` after the calls above switches them on, as in results made before 2026-12-26.
+
 Sources and open gaps: `docs/us-calibration-targets.md` in the repository.

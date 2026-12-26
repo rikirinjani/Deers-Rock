@@ -174,7 +174,7 @@ Estimated cloud cost for 10M-tick ensemble: **~$0.03** on AWS Graviton.
 
 ## Scenario Engine
 
-7 disaster types that trigger randomly during simulation:
+7 disaster types that trigger randomly during simulation (off by default in US worlds, where they can still be started on purpose):
 
 | Scenario | Surge | Mortality | Supply Impact |
 |----------|-------|-----------|---------------|
