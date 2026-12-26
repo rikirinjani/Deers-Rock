@@ -79,6 +79,11 @@ export interface ICalendar {
   timeZoneLabel: string;
   /** Active events for a date; element 0 is always the "regular" baseline. */
   events(date: CalendarDate): CalendarEvent[];
+  /**
+   * Whether disasters (`src/engine/scenario.ts`) also start at random. Absent means yes. Disasters started on
+   * purpose, and events(), do not depend on it.
+   */
+  randomDisasters?: boolean;
 }
 
 /**

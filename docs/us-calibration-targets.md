@@ -333,6 +333,10 @@ Run: commit `a1da104` (US locale, billing, case mix, staffing with 520 agents, E
 - **Decision for Research OC / owner (not changed):** keep the boost as a deliberate surge effect (compare against HCUP outside scenarios only), or scale it for the US pack.
 - Tooling: `us-baseline` now writes `scenarioWindows` and per-discharge `[tick, died]` (commit 059214f).
 - **Decision (owner, 2026-11-16): keep the scenario boost as a deliberate surge effect.** No change to the engine. HCUP death comparisons are made on discharges outside scenario windows (`us-baseline` output `scenarioWindows`). Step E (stay-outcomes seam) is closed on the data side; step F (`us-v1` freeze) is next.
+- **Replaced for US worlds (owner, 2026-12-26): random disasters are off by default.** The decision above stays as history.
+  - **Why:** comparing only discharges outside scenario windows removes the extra deaths but leaves in the extra admissions. In paired 5-day runs with disasters on and off, stays rose from 112 to 158 (seed 7) and from 70 to 96 (seed 8), and with disasters on 86 of 158 and 26 of 96 stays began during a surge. The disasters are also Indonesian (Makassar earthquakes, ferry sinkings) and have no US source. Two seeds show the direction, not the size.
+  - **What changed:** `ICalendar.randomDisasters` (absent = on, as in Indonesia); `USCalendar` sets it to false. Disasters started on purpose (macro disasters, forced scenarios, timeline interventions) still work, with their surge and mortality boost, and calendar events are unchanged.
+  - **Earlier results were made with random disasters on:** `us-v1`, the tier mix (`us-tier-mix.ts`), the simulated-stay correction of the case-mix fit, and the hold-out and suppressed-death runs. None was refitted or run again. To reproduce them, add `--random-disasters` to `us-baseline`.
 
 - **Step F done (2026-11-16): `us-v1` frozen**, record `docs/experiments/EXPERIMENT-FREEZE-2026-11-16-us-v1.md`, artifacts `docs/experiments/freeze-2026-11-16-us-v1/` (seeds 80-89, 28,800 ticks, commit 059214f). Case mix at stay level has drifted since the seeds 20-29 fit (septicemia 4.4 vs 8.0); noted there, not tuned.
 
@@ -514,3 +518,31 @@ These replace the finance values of 2026-12-24 above; the two E1 values are unch
 | Finance golden 123/50/2000 | `a8454930c5f27cb5` | `0f8c4e98bfa2c445` | `d3687ed28494b7f0` | `0301553e66a002d7` |
 
 Three separate causes. (1) Operations are keyed by our own IDs (`PROC-...`, list in `src/engine/surgery.ts`), and the ID is part of each surgery charge; with the IDs mapped back, the output is byte-identical to 2026-12-24. (2) The hip fracture protocol now orders the hip replacement under its own ID instead of the gallbladder operation's, so it is charged 15,000,000 instead of 12,000,000 IDR (US: 55,000 instead of 28,000 USD). Only the last finance run contains such orders (two). (3) A dialysis complication is picked with one random draw instead of a random sort, whose number of draws depended on the Node version; the later draws of the last finance run shift. All five values are now equal under Node 22.23.2 and Node 26.5.0; before this fix, finance 42/60/900 differed under Node 26.
+
+## US reference runs since 2026-12-26 (owner-accepted)
+
+`src/experiment/us-baseline.ts --seed 7 --patients 50`, SHA-256 (first 16 characters) of the result as compact JSON without `wallSeconds`, Node 22.23.2. Each new value was run twice.
+
+| Run | 7,200 ticks | 14,400 ticks |
+|---|---|---|
+| Default (random disasters off) | `115127a312c4aac6` | `be5f4348e8d24b72` |
+| With `--random-disasters` (the default before 2026-12-26) | `7ab08d36d155405e` | `eb0d91803baa1ab4` |
+
+The Indonesian values of 2026-12-25 above are unchanged.
+
+## Random disasters on against off (seeds 30-35, 2026-12-26)
+
+Descriptive only, nothing was tuned. US worlds, 14,400 ticks (10 days), 50 starting patients, the same six seeds with and without random disasters. Mean and standard deviation between seeds; the last column is the paired difference.
+
+| Measure | On | Off | On minus off |
+|---|---|---|---|
+| Closed stays | 141.8 (16.7) | 110.8 (17.3) | +31.0 (4.4) |
+| Admissions per day | 25.1 (1.6) | 20.0 (1.9) | +5.1 (1.4) |
+| Mean occupancy, % | 62.4 (3.7) | 49.9 (4.6) | +12.5 points (3.2) |
+| Mean length of stay, days | 3.80 (0.22) | 3.82 (0.33) | -0.03 (0.17) |
+| Deaths per 1,000 stays | 32.5 (16.4) | 12.2 (9.9) | +20.3 (12.2) |
+
+- **With disasters on:** 8 to 16 disasters per run, active for 12 % of the time.
+- **Reading:** stays, admissions and occupancy rose in all six seeds; length of stay shows no clear change.
+- **Limits:** six seeds and few deaths (28 in 851 stays on, 8 in 665 off), so the death rates are rough. Occupancy includes the first days, while the hospital fills up. Length of stay counts closed stays only, so a 10-day run misses long stays.
+- **Deaths with disasters off are low:** 12.2 per 1,000 stays (mean of the seeds; 8 in 665 pooled is 12.0) against about 21 in HCUP 2023 (the 2.10 % derived from T-LOS-2, not matched to the simulated case mix). This is uncertain. One known cause is that suppressed HCUP death rates count as 0. A longer check is needed before any Medicare comparison.

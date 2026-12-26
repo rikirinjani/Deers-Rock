@@ -38,6 +38,7 @@
 ## 4. Scenario overshoot (1.9x over all discharges), kept as a surge effect
 
 - **Status:** decided by the owner on 2026-11-16; engine unchanged.
+- **Update 2026-12-26:** replaced for US worlds, random disasters are now off by default (`docs/us-calibration-targets.md`, step E). The labelling rules below still apply to results made with them on, including `us-v1`.
 - **Labelling:** (1) the freeze record already reports deaths inside, outside and overall; keep that split in every report. (2) Any death rate quoted from the US pack must say "outside scenario windows (HCUP-comparable)" or "all discharges (includes the scenario surge effect)"; never an unlabelled number. (3) Paper OC must not quote the all-discharge rate (29.9 per mille) against HCUP. (4) `us-baseline` already writes `scenarioWindows`; add the inside/outside split to any future report script. (5) Add one sentence to the `us-v1` README or client guide in 10.6 that scenarios add mortality by design.
 - **Cost:** none (text only). **Order:** before any report leaves the project.
 
