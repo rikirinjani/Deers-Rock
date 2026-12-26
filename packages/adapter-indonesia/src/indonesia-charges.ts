@@ -26,7 +26,7 @@ export const ROOM_CLASS_MULTIPLIER: Record<RoomClass, number> = {
 export const PHARMACY_MARKUP = 1.25;
 
 export class IndonesiaChargePolicy implements IChargePolicy {
-  config = { countryCode: "ID", currency: "IDR", displayName: "Indonesia (BPJS/INA-CBG)", currencyMinorUnits: 0 };
+  config = { countryCode: "ID", currency: "IDR", displayName: "Indonesia (BPJS/INA-CBG)", currencyMinorUnits: 0, currencySymbol: "Rp " };
   baseRate(category: string): number {
     return CHARGE_RATES[category as ChargeCategory];
   }

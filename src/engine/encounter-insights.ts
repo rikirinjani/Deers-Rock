@@ -1,4 +1,5 @@
 import type { HospitalState } from "./state-store.js";
+import { getIdentityLocale } from "../locale/registry.js";
 import type { Encounter } from "../patient/schema.js";
 
 /**
@@ -54,15 +55,23 @@ export function tickFromMs(hospitalTimeMs: number): number {
  */
 export type EncounterOutcome = "sembuh" | "meninggal" | "transfer";
 
-/** Human-readable display strings (shared by the FHIR serializers). */
-export const OUTCOME_DISPLAY: Record<EncounterOutcome, string> = {
+/** Built-in display strings; read them through outcomeDisplay(). */
+const OUTCOME_DISPLAY: Record<EncounterOutcome, string> = {
   sembuh: "Sembuh (discharged well)",
   meninggal: "Meninggal (died)",
   transfer: "Transfer (moved to another facility)",
 };
 
+/** Outcome wording of the active country (shared by the FHIR serializers). */
+export function outcomeDisplay(outcome: EncounterOutcome): string {
+  const text = OUTCOME_DISPLAY[outcome];
+  return getIdentityLocale().displayText?.(text) ?? text;
+}
+
 /** FHIR code system for the derived encounter outcome (local, DR-owned). */
-export const OUTCOME_CODE_SYSTEM = "http://rs-deers-rock.go.id/CodeSystem/encounter-outcome";
+export function outcomeCodeSystem(): string {
+  return `http://${getIdentityLocale().recordSystems.host}/CodeSystem/encounter-outcome`;
+}
 
 export interface SeveritySnapshot {
   icuDays: number;

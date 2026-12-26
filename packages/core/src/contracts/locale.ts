@@ -35,6 +35,36 @@ export interface IIdentityLocale {
   staffLicence?(role: string, rng?: () => number): string;
   /** Staff display name incl. title/credentials (two rng draws). */
   staffName?(role: string, gender: Gender, rng?: () => number): string;
+  /** Surgeon names for scheduled operations (one is picked per operation with one rng draw; never empty). */
+  surgeonNames: readonly string[];
+  /** Names used in the systems of exported FHIR records. */
+  recordSystems: IRecordSystems;
+  /** Statutory report sets this country asks hospitals for ("SIRS" = the Indonesian RL forms). */
+  statutoryReports: readonly string[];
+  /** Header of the identity export; the columns themselves and their order are fixed. Absent = the built-in Indonesian header. */
+  identityExportHeader?: readonly string[];
+  /** Page wording by built-in text or engine identifier. A missing entry (or no list) shows the built-in text. */
+  uiLabels?: Readonly<Record<string, string>>;
+  /**
+   * Country wording of an engine text, applied to output only (API answers, FHIR displays), never to stored state:
+   * the engine matches on some of these texts. Returns texts it does not know unchanged. Absent = texts as they are.
+   */
+  displayText?(text: string): string;
+}
+
+export interface IRecordSystems {
+  /** Host in the URLs of the hospital's own systems and extensions. */
+  host: string;
+  /** System of the national ID number; absent when the country's identities carry none. */
+  nationalId?: string;
+  /** Path of the system for the payer's reference on a claim. */
+  claimReference: string;
+}
+
+/** Where a discharged patient is sent for follow-up. */
+export interface FollowUpFacility {
+  id: string;
+  name: string;
 }
 
 export interface IReferralNetwork {
@@ -50,6 +80,8 @@ export interface IReferralNetwork {
   reachableByRoad(regionCode: string): boolean;
   /** Region code of the home hospital (numeric, as used by dispatch records). */
   homeRegionCode: number;
+  /** District code of the home hospital within its region (0 = not specified). */
+  homeDistrictCode: number;
   /** Receiving facility used when no higher-tier target exists. */
   fallbackTarget: string;
   /** Reasons for referral/transfer (one is chosen per letter). */
@@ -57,6 +89,10 @@ export interface IReferralNetwork {
   /** Diagnoses (ICD-10 categories) a letter can carry. */
   diagnoses: readonly string[];
   letterNote(from: ReferralFacility, toFacility: string): string;
+  /** Primary care for follow-up after discharge (one is picked per plan with one rng draw; never empty). */
+  followUpFacilities: readonly FollowUpFacility[];
+  /** Reason on a follow-up plan, by ICD-10 category. */
+  followUpReason(icdCategory: string): string;
 }
 
 /**

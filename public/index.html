@@ -87,7 +87,7 @@
 <div class=container>
   <div class=header>
     <h1>🦌 <span>Deer's Rock</span> Hospital</h1>
-    <div class=meta><span>Time: <span class=val id=hTime>--:--</span></span><span>Tick: <span class=val id=hTick>0</span></span><span id=playStatus style=color:var(--green);font-size:9px>▶ RUNNING</span><span id=syncDot class=sync-dot title="data refresh"></span> <button id=playBtn onclick=togglePlay() title="Pause or resume the simulation">⏸</button> <select id=speedSelect onchange="setSpeed(this.value)" title="Simulation speed" style="background:var(--surface2);border:1px solid var(--border);color:var(--text);padding:2px 4px;border-radius:2px;font-size:9px;font-family:inherit"><option value="1">1x</option><option value="2">2x</option><option value="5">5x</option></select><button onclick=toggleTheme() id=themeBtn title="Light/dark theme">🌓</button><button onclick=toggleExports() title="CSV exports">⬇ Export</button><button onclick=showReport()>📊 Report</button><button onclick=showSirs()>🇮🇩 SIRS RL</button><button onclick=showJournal()>📋 Journal</button><button onclick=showSnapshots()>📸 Snapshot</button><a href=/bi.html style=text-decoration:none><button>📈 BI Dashboard</button></a></div>
+    <div class=meta><span>Time: <span class=val id=hTime>--:--</span></span><span>Tick: <span class=val id=hTick>0</span></span><span id=playStatus style=color:var(--green);font-size:9px>▶ RUNNING</span><span id=syncDot class=sync-dot title="data refresh"></span> <button id=playBtn onclick=togglePlay() title="Pause or resume the simulation">⏸</button> <select id=speedSelect onchange="setSpeed(this.value)" title="Simulation speed" style="background:var(--surface2);border:1px solid var(--border);color:var(--text);padding:2px 4px;border-radius:2px;font-size:9px;font-family:inherit"><option value="1">1x</option><option value="2">2x</option><option value="5">5x</option></select><button onclick=toggleTheme() id=themeBtn title="Light/dark theme">🌓</button><button onclick=toggleExports() title="CSV exports">⬇ Export</button><button onclick=showReport()>📊 Report</button><button id=sirsBtn onclick=showSirs()>🇮🇩 SIRS RL</button><button onclick=showJournal()>📋 Journal</button><button onclick=showSnapshots()>📸 Snapshot</button><a href=/bi.html style=text-decoration:none><button>📈 BI Dashboard</button></a></div>
   </div>
 
   <div class=export-menu id=exportMenu>
@@ -106,7 +106,7 @@
   <div style="display:grid;grid-template-columns:1fr 2fr;gap:6px;margin-bottom:6px">
     <div class=panel><div class=panel-header>🛏️ Bed Occupancy</div><div class=panel-body><div class=ward-list id=wardList></div></div></div>
     <div class=panel><div class=panel-header>🚑 Emergency Dept <span id=edCount style=color:var(--red)>0</span></div><div class=panel-body><div id=edList></div></div></div>
-    <div class=panel><div class=panel-header>🏥 Poli Rawat Jalan <span id=poliCount style=color:var(--teal)>0</span></div><div class=panel-body><div id=poliList></div></div></div>
+    <div class=panel><div class=panel-header id=poliHeader>🏥 Poli Rawat Jalan <span id=poliCount style=color:var(--teal)>0</span></div><div class=panel-body><div id=poliList></div></div></div>
   </div>
 
   <div class=grid>
@@ -176,6 +176,19 @@
 if (typeof drFetch === 'undefined') {
   window.drFetch = (url, opts = {}) => fetch(url, opts);
 }
+// Active country (currency, wording, statutory forms). Nothing with an amount is drawn before it is known.
+let country=null;
+async function loadCountry(){
+  if(country)return;
+  const r=await drFetch('/api/country');
+  if(!r.ok)throw new Error('country '+r.status);
+  country=await r.json();
+  if(L('Poli Rawat Jalan')!=='Poli Rawat Jalan')document.getElementById('poliHeader').firstChild.textContent='🏥 '+L('Poli Rawat Jalan')+' ';
+  if(!country.statutoryReports.includes('SIRS'))document.getElementById('sirsBtn').style.display='none';
+}
+function L(k){return country&&Object.hasOwn(country.labels,k)?country.labels[k]:k}
+function money(n){return country.currencySymbol+n.toLocaleString()}
+function moneyM(n,digits){return country.currencySymbol+(n/1e6).toFixed(digits)+'M'}
 function fmtTime(ms){const m=Math.floor(ms/60000),h=Math.floor(m/60)%24,d=Math.floor(m/1440);return d>0?`Day ${d} ${String(h).padStart(2,'0')}:${String(m%60).padStart(2,'0')}`:`${String(h).padStart(2,'0')}:${String(m%60).padStart(2,'0')}`}
 function wc(p){return p>=80?'#ef4444':p>=60?'#fb923c':p>=40?'#facc15':'#4ade80'}
 
@@ -294,6 +307,7 @@ async function refreshInner(){
 refreshTick++;
 const fullRebuild = refreshTick % 5 === 1;
 try{
+await loadCountry();
 const[s,beds,enc,labs,rad,meds,surg,nursing,docs,ed,resp,diet,social,charts,charges,claims,pays,inv,aiDoc,aiNurse,outcomes,perf,pharmCases,poliData,learnData,cals,morgueData,mmData,bloodData,microData,pathoData,cssdData,biomedData,ipcData,nutData,rtData,dialysisData,scenarioData,staffData]=await Promise.all([
   drFetch('/api/status').then(r=>r.json()),drFetch('/api/beds').then(r=>r.json()),drFetch('/api/encounters').then(r=>r.json()),
   drFetch('/api/labs').then(r=>r.json()),drFetch('/api/radiology').then(r=>r.json()),drFetch('/api/medications').then(r=>r.json()),
@@ -353,7 +367,7 @@ render('respList','respCount',byStatus(resp,['ordered','active','discontinued'])
 render('dietList','dietCount',byStatus(diet,['active','discontinued']),'Diet','Status',o=>`<tr><td style=font-size:8px>${o.dietType}</td><td><span class=badge style=background:rgba(74,222,128,0.15);color:var(--green)>${o.status}</span></td></tr>`);
 render('socialList','socialCount',social,'Note','Type',o=>`<tr><td style=font-size:7px;max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap>${o.content}</td><td style=font-size:8px>${o.noteType}</td></tr>`);
 render('chartList','chartCount',byStatus(charts,['open','incomplete','completed','coded']),'Patient','Status',o=>`<tr><td style=font-size:8px>${o.patientId}</td><td><span class=badge style=background:${o.status==='coded'?'rgba(74,222,128,0.15)':'rgba(251,191,36,0.15)'};color:${o.status==='coded'?'var(--green)':'var(--yellow)'}>${o.status}</span></td></tr>`);
-render('finList','finCount',charges,'Charge','Amount',o=>`<tr><td style=font-size:8px>${o.description}</td><td style=color:var(--yellow)>Rp ${o.amount.toLocaleString()}</td></tr>`);
+render('finList','finCount',charges,'Charge','Amount',o=>`<tr><td style=font-size:8px>${o.description}</td><td style=color:var(--yellow)>${money(o.amount)}</td></tr>`);
 const sortedInv=inv.slice().sort((a,b)=>a.stock-b.stock);
 render('invList','invCount',sortedInv,'Item','Stock',o=>`<tr><td style=font-size:8px>${o.itemName}</td><td style=color:${o.stock<o.minStock?'var(--red)':'var(--green)'}>${o.stock}/${o.minStock}</td></tr>`);
 
@@ -498,11 +512,11 @@ morgueEl.innerHTML=morgueTotal===0?'<div style=color:var(--muted);padding:4px>�
 const staffAlerts=staffData.alerts||[];
 const sh=staffData.byHealth||{};
 document.getElementById('staffCount').textContent=(staffData.alertCount?staffData.alertCount.critical+staffData.alertCount.warning:0)+' ⚠';
-document.getElementById('staffList').innerHTML=`<div style=font-size:7px;color:var(--muted);padding:2px 0>${staffData.available||0}/${staffData.total||0} available · sehat ${sh.sehat||0} · lelah ${sh.lelah||0} · ringan ${sh.sakit_ringan||0} · <span style=color:var(--red)>berat ${sh.sakit_berat||0}</span></div>`
+document.getElementById('staffList').innerHTML=`<div style=font-size:7px;color:var(--muted);padding:2px 0>${staffData.available||0}/${staffData.total||0} available · ${L('sehat')} ${sh.sehat||0} · ${L('lelah')} ${sh.lelah||0} · ${L('ringan')} ${sh.sakit_ringan||0} · <span style=color:var(--red)>${L('berat')} ${sh.sakit_berat||0}</span></div>`
   +`<div style=font-size:7px;color:var(--muted);padding:2px 0>Fatigue mean ${(staffData.fatigue||{}).mean||0} · max ${(staffData.fatigue||{}).max||0} · Sick leave ${(staffData.sickLeave||{}).open||0} open (${(staffData.sickLeave||{}).uncovered||0} uncovered)</div>`
   +(staffAlerts.length===0?'<div style=color:var(--muted);padding:4px>No alerts</div>'
   :'<table><thead><tr><th>Agent</th><th>Role</th><th>Alert</th></tr></thead><tbody>'+
-  staffAlerts.slice(0,5).map(a=>`<tr><td style=font-size:7px;max-width:70px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap>${a.nama}</td><td style=font-size:7px;color:var(--muted)>${a.role}</td><td style=font-size:7px;color:${a.level==='critical'?'var(--red)':'var(--yellow)'}>${a.reason}</td></tr>`).join('')+'</tbody></table>');
+  staffAlerts.slice(0,5).map(a=>`<tr><td style=font-size:7px;max-width:70px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap>${a.nama}</td><td style=font-size:7px;color:var(--muted)>${L(a.role)}</td><td style=font-size:7px;color:${a.level==='critical'?'var(--red)':'var(--yellow)'}>${a.reason}</td></tr>`).join('')+'</tbody></table>');
 
 // M&M Conference
 const mmLatest=mmData.latest;
@@ -593,8 +607,8 @@ const poliVisits=poliData.visits||[];
 document.getElementById('poliCount').textContent=poliVisits.length;
 const poliEl=document.getElementById('poliList');
 poliEl.innerHTML=poliVisits.length===0?'<div style=color:var(--muted);padding:4px>—</div>'
-  :'<table><thead><tr><th>Patient</th><th>Poli</th><th>Status</th></tr></thead><tbody>'+
-  poliVisits.slice(-6).reverse().map(v=>`<tr><td style=font-size:8px>${v.patientId}</td><td style=font-size:7px>${v.poli}</td><td><span class=badge style=background:${v.status==='completed'?'rgba(74,222,128,0.15)':v.status==='in-consultation'?'rgba(56,189,248,0.15)':'rgba(251,191,36,0.15)'};color:${v.status==='completed'?'var(--green)':v.status==='in-consultation'?'var(--accent)':'var(--yellow)'}>${v.status}</span></td></tr>`).join('')+'</tbody></table>'
+  :'<table><thead><tr><th>Patient</th><th>'+L('Poli')+'</th><th>Status</th></tr></thead><tbody>'+
+  poliVisits.slice(-6).reverse().map(v=>`<tr><td style=font-size:8px>${v.patientId}</td><td style=font-size:7px>${L(v.poli)}</td><td><span class=badge style=background:${v.status==='completed'?'rgba(74,222,128,0.15)':v.status==='in-consultation'?'rgba(56,189,248,0.15)':'rgba(251,191,36,0.15)'};color:${v.status==='completed'?'var(--green)':v.status==='in-consultation'?'var(--accent)':'var(--yellow)'}>${v.status}</span></td></tr>`).join('')+'</tbody></table>'
   +`<div style=font-size:7px;color:var(--muted);padding:2px 4px;border-top:1px solid var(--border)>${poliData.waiting}⏳ ${poliData.consulting}💬 ${poliData.completed}✅</div>`;
 
 // Encounters table (Epic V M5.1) — newest first; renderEncTable applies search/pagination
@@ -609,7 +623,7 @@ for(const o of rad.slice(-3))if(o.status==='resulted')feed.push({id:o.id,t:`📡
 for(const o of surg.slice(-2))if(o.status==='completed')feed.push({id:o.id,t:`🔪 ${o.procedureName.replace('Laparoscopic ','Lap ')} done`,time:fmtTime(o.completedAt||o.scheduledAt)});
 for(const o of labs.slice(-3))if(o.status==='resulted')feed.push({id:o.id,t:`🧪 ${o.testName} → ${o.result}`,time:fmtTime(o.resultedAt||o.orderedAt)});
 for(const o of charts.slice(-2))if(o.status==='coded')feed.push({id:o.id,t:`📁 Chart coded for ${o.patientId}`,time:fmtTime(o.completedAt||o.createdAt)});
-for(const o of pays.slice(-2))feed.push({id:o.id,t:`💰 Payment: Rp ${o.amount.toLocaleString()} (${o.type})`,time:fmtTime(o.paidAt)});
+for(const o of pays.slice(-2))feed.push({id:o.id,t:`💰 Payment: ${money(o.amount)} (${o.type})`,time:fmtTime(o.paidAt)});
 feed.sort((a,b)=>b.time.localeCompare(a.time));
 document.getElementById('feed').innerHTML=feed.slice(0,10).map(f=>`<div class=feed-item><span class=id>${f.id.replace(/^([A-Z]+-?\d+).*/,'$1')}</span><span class=event>${f.t}</span><span class=time>${f.time}</span></div>`).join('')||'<div style=color:var(--muted)>—</div>';
 }catch(e){}
@@ -617,7 +631,7 @@ document.getElementById('feed').innerHTML=feed.slice(0,10).map(f=>`<div class=fe
 
 let lastReport=null;
 async function showReport(){
-if(!lastReport)try{lastReport=await drFetch('/api/report').then(r=>r.json())}catch(e){return}
+if(!lastReport)try{await loadCountry();lastReport=await drFetch('/api/report').then(r=>r.json())}catch(e){return}
 const r=lastReport;
 const oc=r.census;
 document.getElementById('reportRaw').textContent=JSON.stringify(r,null,2);
@@ -643,9 +657,9 @@ const reportHtml=
 +'<div class=r-meta-item><b>'+oc.occupancyRate+'%</b>Occupancy</div>'
 +'<div class=r-meta-item><b>'+oc.waitingRoom+'</b>Waiting</div>'
 +'<div class=r-meta-item><b>'+(r.clinical?.lab?.total||0)+'</b>Lab</div>'
-+'<div class=r-meta-item><b>Rp '+(r.finance?(r.finance.totalChargeAmount/1e6).toFixed(0):'0')+'M</b>Charges</div>'
++'<div class=r-meta-item><b>'+moneyM(r.finance?r.finance.totalChargeAmount:0,0)+'</b>Charges</div>'
 +'<div class=r-meta-item><b>'+(r.finance?.totalClaims||0)+'</b>Claims</div>'
-+'<div class=r-meta-item><b>Rp '+(r.finance?(r.finance.totalPaymentAmount/1e6).toFixed(1):'0')+'M</b>Collected</div>'
++'<div class=r-meta-item><b>'+moneyM(r.finance?r.finance.totalPaymentAmount:0,1)+'</b>Collected</div>'
 +'</div>'
 +'<div class=section-grid>'
 +sec('Demographics',demog)
@@ -662,9 +676,9 @@ const clinSec=sec('Clinical Operations',`
 
 const finSec=sec('Financial Summary',`
 <table><tr><th>Metric</th><th>Value</th></tr>
-<tr><td>Total Charges</td><td>Rp ${(r.finance?.totalChargeAmount||0).toLocaleString()}</td></tr>
-<tr><td>Total Payments</td><td>Rp ${(r.finance?.totalPaymentAmount||0).toLocaleString()}</td></tr>
-<tr><td>Outstanding</td><td style=color:var(--yellow)>Rp ${((r.finance?.totalChargeAmount||0)-(r.finance?.totalPaymentAmount||0)).toLocaleString()}</td></tr>
+<tr><td>Total Charges</td><td>${money(r.finance?.totalChargeAmount||0)}</td></tr>
+<tr><td>Total Payments</td><td>${money(r.finance?.totalPaymentAmount||0)}</td></tr>
+<tr><td>Outstanding</td><td style=color:var(--yellow)>${money((r.finance?.totalChargeAmount||0)-(r.finance?.totalPaymentAmount||0))}</td></tr>
 <tr><td>Total Claims</td><td>${r.finance?.totalClaims||0}</td></tr>
 <tr><td>Paid Claims</td><td style=color:var(--green)>${r.finance?.paidClaims||0}</td></tr>
 <tr><td>Denied Claims</td><td style=color:var(--red)>${r.finance?.deniedClaims||0}</td></tr>
@@ -834,7 +848,9 @@ let sirsData=null;
 async function showSirs(){
   try{
     const resp=await drFetch('/api/sirs');
-    sirsData=await resp.json();
+    const data=await resp.json();
+    if(!resp.ok){alert(data.error||'SIRS data not available');return;}
+    sirsData=data;
     document.getElementById('rlBody').innerHTML=buildRlForm(1);
     document.getElementById('rlReport').classList.add('show');
   }catch(e){alert('Failed to load SIRS data');}

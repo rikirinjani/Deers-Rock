@@ -252,12 +252,13 @@ export interface AgentHealthSummary {
 /**
  * Epic VI M6.1: agent health + fatigue alerts for /api/agents/health and the
  * dashboard. Critical = sakit_berat; warning = fatigue at or above
- * FATIGUE_CRITICAL (the level where agentHandler degrades lelah → sakit_ringan).
+ * the active shift schedule's critical level (where agentHandler degrades lelah → sakit_ringan).
  */
 export function summarizeAgentHealth(state: HospitalState, maxAlerts: number = 20): AgentHealthSummary {
   const agents = Array.from((state as unknown as { _agentState?: AgentState })._agentState?.pool.agents.values() ?? []);
   const records = Array.from((state as unknown as { _sickLeaveState?: SickLeaveState })._sickLeaveState?.records.values() ?? []);
   const byHealth: Record<KeadaanKesehatan, number> = { sehat: 0, lelah: 0, sakit_ringan: 0, sakit_berat: 0 };
+  const { fatigueWarnTicks, fatigueCriticalTicks } = getShiftSchedule();
   let fatigueSum = 0, fatigueMax = 0, overWarn = 0, overCritical = 0;
   const alerts: AgentHealthAlert[] = [];
   for (const a of agents) {
@@ -265,11 +266,11 @@ export function summarizeAgentHealth(state: HospitalState, maxAlerts: number = 2
     const f = a.status.kelelahan;
     fatigueSum += f;
     if (f > fatigueMax) fatigueMax = f;
-    if (f >= FATIGUE_WARN) overWarn++;
-    if (f >= FATIGUE_CRITICAL) overCritical++;
+    if (f >= fatigueWarnTicks) overWarn++;
+    if (f >= fatigueCriticalTicks) overCritical++;
     const base = { agentId: a.id, nama: a.nama, role: a.role, department: a.department, kesehatan: a.status.kesehatan, kelelahan: f };
     if (a.status.kesehatan === "sakit_berat") alerts.push({ ...base, level: "critical", reason: "sakit berat — on sick leave" });
-    else if (f >= FATIGUE_CRITICAL) alerts.push({ ...base, level: "warning", reason: `fatigue ${f} ≥ ${FATIGUE_CRITICAL}` });
+    else if (f >= fatigueCriticalTicks) alerts.push({ ...base, level: "warning", reason: `fatigue ${f} ≥ ${fatigueCriticalTicks}` });
   }
   const open = records.filter(r => r.recoveredTick === null);
   alerts.sort((x, y) => (x.level === y.level ? 0 : x.level === "critical" ? -1 : 1) || y.kelelahan - x.kelelahan || (x.agentId < y.agentId ? -1 : 1));

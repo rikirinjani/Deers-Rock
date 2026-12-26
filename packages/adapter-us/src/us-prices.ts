@@ -17,7 +17,7 @@ import type { EngineChargeCategory as ChargeCategory, RoomClass, IChargePolicy, 
 import { DRUG_CATALOG, findDrug } from "@deers-rock/core";
 import { US_NADAC_BY_CODE } from "./us-nadac.js";
 
-const CONFIG = { countryCode: "US", currency: "USD", displayName: "United States (Medicare/MS-DRG)", currencyMinorUnits: 2 };
+const CONFIG = { countryCode: "US", currency: "USD", displayName: "United States (Medicare/MS-DRG)", currencyMinorUnits: 2, currencySymbol: "$" };
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
 

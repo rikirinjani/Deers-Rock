@@ -9,6 +9,7 @@ export const US_CALIBRATION_STATUS = "uncalibrated";
 // Locale
 export * from "./us-locale.js";
 export * from "./us-identity.js";
+export * from "./us-labels.js";
 export * from "./us-geography.js";
 export * from "./us-network.js";
 export * from "./us-casemix.js";

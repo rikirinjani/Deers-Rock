@@ -2,13 +2,15 @@
  * Discharge Planning with Rujuk Balik — Epic VI M6.2 (ADR-017)
  *
  * When patients are discharged, chronic-condition patients are referred back
- * to a Puskesmas for follow-up care, completing the Indonesian referral chain.
+ * to primary care for follow-up (in Indonesia a Puskesmas, completing the
+ * referral chain). Facilities and wording come from the active referral network.
  */
 import type { HospitalState } from "./state-store.js";
 import type { Clock } from "./clock.js";
 import type { EventQueue } from "./event-queue.js";
 import type { Encounter } from "../patient/schema.js";
 import { C } from "./world-counters.js";
+import { getReferralNetwork } from "../locale/registry.js";
 
 /**
  * ICD-10 codes that warrant follow-up at a Puskesmas (chronic conditions).
@@ -36,18 +38,6 @@ const CHRONIC_ICDS = new Set([
   // Cancer (post-treatment follow-up)
   "C34", "C50", "C18", "C19", "C20",
 ]);
-
-/**
- * Puskesmas facilities available for rujuk balik.
- * In production this would come from _referralState.facilities.
- */
-const PUSKESMAS_FACILITIES = [
-  { id: "PUSK-MKK-01", name: "Puskesmas Makassar Pusat", provinceCode: 73, regencyCode: 71 },
-  { id: "PUSK-MKK-02", name: "Puskesmas Mariso", provinceCode: 73, regencyCode: 71 },
-  { id: "PUSK-MKK-03", name: "Puskesmas Biringkanaya", provinceCode: 73, regencyCode: 71 },
-  { id: "PUSK-SUL-01", name: "Puskesmas Palopo", provinceCode: 73, regencyCode: 72 },
-  { id: "PUSK-SUL-02", name: "Puskesmas Watampone", provinceCode: 73, regencyCode: 73 },
-];
 
 export interface DischargePlan {
   encounterId: string;
@@ -91,9 +81,10 @@ export function recordDischargePlan(
     if (plan.encounterId === encounter.id) return null;
   }
 
-  // Select nearest Puskesmas (simplified: random from available). Seeded rng
+  // Select a primary care facility of the active country (simplified: random from available). Seeded rng
   // from the caller (2026-10-27: was Math.random(), breaking ADR-008).
-  const facility = PUSKESMAS_FACILITIES[Math.floor(rng() * PUSKESMAS_FACILITIES.length)]!;
+  const facilities = getReferralNetwork().followUpFacilities;
+  const facility = facilities[Math.floor(rng() * facilities.length)]!;
 
   // Schedule follow-up in 7-14 days (10080-20160 ticks)
   const followUpTicks = 10080 + Math.floor(clockTick % 10080);
@@ -160,16 +151,7 @@ export function getFollowUpStats(state: HospitalState): Record<string, number> {
 }
 
 function getFollowUpReason(icd: string): string {
-  const reasons: Record<string, string> = {
-    "I10": "Hipertensi — kontrol tekanan darah rutin",
-    "E11": "Diabetes tipe 2 — kontrol gula darah",
-    "J45": "Asma — evaluasi inhaler dan kontrol pernapasan",
-    "I50": "Gagal jantung — monitor berat badan dan edema",
-    "I63": "Stroke iskemik — rehabilitasi lanjutan",
-    "N18": "Penyakit ginjal kronis — monitoring fungsi ginjal",
-  };
-  const prefix = icd.substring(0, 3);
-  return reasons[prefix] ?? `Follow-up untuk ${prefix} — kontrol rutin di Puskesmas`;
+  return getReferralNetwork().followUpReason(icd.substring(0, 3));
 }
 
 /**
