@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 
 # Deers-Rock — Healthcare Operating Environment (deers-rock@0.5.0)
-# Multi-stage build: compile TypeScript, then ship only prod deps + dist + public.
+# Multi-stage build: compile TypeScript, then ship only prod deps + dist + built packages + public.
 
 # ---- Build stage -----------------------------------------------------------
 # Node 20 slim (major-pinned). Project engines field requires node >=20.
@@ -15,7 +15,7 @@ COPY package.json package-lock.json ./
 COPY packages/core/package.json ./packages/core/
 RUN npm ci
 
-# Compile: packages/core first (its type declarations), then rootDir ./src -> outDir ./dist
+# Compile: packages/core first (the app imports its built files), then rootDir ./src -> outDir ./dist
 COPY tsconfig.json ./
 COPY packages/core/tsconfig.json ./packages/core/
 COPY packages/core/src ./packages/core/src
@@ -23,9 +23,9 @@ COPY src ./src
 RUN npm run build
 
 # ---- Runtime stage ---------------------------------------------------------
-# Fresh slim image with PRODUCTION deps only. The single runtime dependency is
-# better-sqlite3 (installs from prebuilt binaries — no compiler toolchain
-# needed), so `npm ci --omit=dev` is sufficient for `node dist/cli/index.js up`.
+# Fresh slim image with PRODUCTION deps only. The single third-party runtime
+# dependency is better-sqlite3 (installs from prebuilt binaries — no compiler
+# toolchain needed), so `npm ci --omit=dev` is sufficient for `node dist/cli/index.js up`.
 FROM node:20-slim AS runtime
 
 ENV NODE_ENV=production \
@@ -33,13 +33,16 @@ ENV NODE_ENV=production \
 
 WORKDIR /app
 
-# Production dependencies only (better-sqlite3).
+# Production dependencies only (better-sqlite3, and the link to packages/core:
+# npm makes it only if that package.json is there).
 COPY package.json package-lock.json ./
+COPY packages/core/package.json ./packages/core/
 RUN npm ci --omit=dev && npm cache clean --force
 
 # Compiled output and the static dashboard (served from <app-root>/public,
 # resolved relative to dist/ at runtime).
 COPY --from=build /app/dist ./dist
+COPY --from=build /app/packages/core/dist ./packages/core/dist
 COPY public ./public
 COPY LICENSE ./LICENSE
 

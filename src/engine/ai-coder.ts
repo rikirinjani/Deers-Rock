@@ -13,6 +13,7 @@
  *   - Feeds back into finance.ts claim validation
  */
 import type { HospitalState } from "./state-store.js";
+import type { CoderProfile } from "@deers-rock/core";
 import type { Clock } from "./clock.js";
 import type { MedicalChart } from "../patient/schema.js";
 import { C } from "./world-counters.js";
@@ -22,17 +23,7 @@ import {
 } from "./ina-cbg.js";
 
 // ── Coder definitions with learning state ────────────────────────────────
-export interface CoderProfile {
-  name: string;
-  specialty: string;
-  baseAccuracy: number;
-  /** Current learned accuracy (improves with experience) */
-  accuracy: number;
-  casesProcessed: number;
-  correctAssignments: number;
-  /** Specialty-biased ICD prefixes */
-  icdPrefixes: string[];
-}
+export type { CoderProfile } from "@deers-rock/core";
 
 const CODER_PROFILES: CoderProfile[] = [
   { name: "AI Coder Alpha", specialty: "internal_medicine", baseAccuracy: 0.92, accuracy: 0.92, casesProcessed: 0, correctAssignments: 0, icdPrefixes: ["I", "E", "N", "R", "J", "K", "G", "F"] },

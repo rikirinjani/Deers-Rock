@@ -61,7 +61,7 @@ npm start          # starts on http://localhost:3000
 npm start -- 4000  # custom port
 ```
 
-Type check with `npm run lint`. It builds the type declarations of `packages/core` first; a bare `npx tsc --noEmit` fails in a fresh clone until `npm run lint` or `npm run build` has run once, and after a change in `packages/core` it needs another run.
+Type check with `npm run lint`. It builds the type declarations of `packages/core` first; a bare `npx tsc --noEmit` fails in a fresh clone until `npm run lint` or `npm run build` has run once, and after a change in `packages/core` it needs another run. The same holds for running TypeScript directly with `npx tsx` (`npm run dev` builds `packages/core` itself). Tests read the packages from source and need no build.
 
 ## Time Scale
 

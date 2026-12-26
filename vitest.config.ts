@@ -1,4 +1,7 @@
+import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitest/config";
+
+const packages = fileURLToPath(new URL("./packages", import.meta.url));
 
 // Test-suite reliability config (GH issue #1, P0-1).
 //
@@ -50,6 +53,15 @@ import { defineConfig } from "vitest/config";
 //    load (default 10s -> 30s).
 
 export default defineConfig({
+  // Tests read the workspace packages from source, so a stale or missing dist
+  // cannot change a result, and every import path ends in one module instance
+  // (the registries and the counters are module state).
+  resolve: {
+    alias: [
+      { find: /^@deers-rock\/([^/]+)$/, replacement: `${packages}/$1/src/index.ts` },
+      { find: /^@deers-rock\/([^/]+)\/(.+)$/, replacement: `${packages}/$1/src/$2/index.ts` },
+    ],
+  },
   test: {
     testTimeout: 120_000,
     hookTimeout: 120_000,

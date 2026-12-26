@@ -8,8 +8,8 @@
 .railway
 
 # Build artifacts (rebuilt inside the image)
-node_modules
-dist
+**/node_modules
+**/dist
 
 # Runtime state / local databases
 *.db
