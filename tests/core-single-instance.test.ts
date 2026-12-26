@@ -1,7 +1,8 @@
 /**
  * Epic X M10.6: the counters and the 14 registry slots are module state in
- * packages/core. They must exist once, whichever import path is used; a second
- * copy would give a wrong country or reused IDs without any error.
+ * packages/core. They must exist once, whichever import path is used (the engine,
+ * core itself, a country pack); a second copy would give a wrong country or
+ * reused IDs without any error.
  */
 import { describe, it, expect, vi, beforeAll, afterAll, afterEach } from "vitest";
 import { execFileSync } from "node:child_process";
@@ -11,6 +12,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
 import * as core from "@deers-rock/core";
+import * as us from "@deers-rock/adapter-us";
 import * as contracts from "@deers-rock/core/contracts";
 import * as locale from "../src/locale/registry.js";
 import * as billing from "../src/engine/billing/registry.js";
@@ -63,6 +65,17 @@ describe("core state exists once (vitest)", () => {
     expect(drugs.activeCatalog()).toBe(core.activeCatalog());
   });
 
+  it("the US pack fills the slots and uses the counters of this core", () => {
+    us.useUSLocale();
+    us.useUSAdapter();
+    const classes = Object.values(us).filter(v => typeof v === "function") as unknown[];
+    for (const name of SLOTS) expect(classes, name).toContain(legacyFns[`get${name}`]!().constructor);
+    const mine = core.createWorldCounters();
+    mine.mrn = 5;
+    counters.withCounters(mine, () => us.resetMrnCounter());
+    expect(mine.mrn).toBe(0);
+  });
+
   it("the contracts entry holds no running code", () => {
     expect(Object.keys(contracts)).toEqual([]);
   });
@@ -90,7 +103,7 @@ describe("core alone has no country", () => {
   });
 });
 
-/** The app compiled into a temporary folder, with core as an installed package: no prior build is used. */
+/** The app compiled into a temporary folder, with the packages installed: no prior build is used. */
 describe("core state exists once (plain node, emitted JavaScript)", () => {
   const root = fileURLToPath(new URL("..", import.meta.url));
   let dir: string;
@@ -109,10 +122,12 @@ describe("core state exists once (plain node, emitted JavaScript)", () => {
 
   beforeAll(() => {
     dir = fs.mkdtempSync(path.join(os.tmpdir(), "dr-core-"));
-    const pkg = path.join(dir, "node_modules", "@deers-rock", "core");
     emit(path.join(root, "src"), path.join(dir, "dist"));
-    emit(path.join(root, "packages", "core", "src"), path.join(pkg, "dist"));
-    fs.copyFileSync(path.join(root, "packages", "core", "package.json"), path.join(pkg, "package.json"));
+    for (const name of ["core", "adapter-us"]) {
+      const pkg = path.join(dir, "node_modules", "@deers-rock", name);
+      emit(path.join(root, "packages", name, "src"), path.join(pkg, "dist"));
+      fs.copyFileSync(path.join(root, "packages", name, "package.json"), path.join(pkg, "package.json"));
+    }
     fs.writeFileSync(path.join(dir, "package.json"), JSON.stringify({ type: "module" }));
   });
   afterAll(() => { fs.rmSync(dir, { recursive: true, force: true }); });
@@ -122,6 +137,7 @@ describe("core state exists once (plain node, emitted JavaScript)", () => {
       import * as core from "@deers-rock/core";
       import * as locale from "./dist/locale/registry.js";
       import * as billing from "./dist/engine/billing/registry.js";
+      import * as us from "@deers-rock/adapter-us";
       import * as counters from "./dist/engine/world-counters.js";
       import { configureCountry } from "./dist/locale/configure-country.js";
       const legacy = { ...locale, ...billing };
@@ -130,6 +146,7 @@ describe("core state exists once (plain node, emitted JavaScript)", () => {
       const id = read(core), out = { ID: shared() };
       configureCountry("US");
       out.US = shared();
+      out.fromPack = read(core).filter(v => Object.values(us).includes(v.constructor)).length;
       out.changed = read(core).filter((v, i) => v !== id[i]).length;
       configureCountry("ID");
       out.restored = read(core).filter((v, i) => v === id[i]).length;
@@ -138,6 +155,30 @@ describe("core state exists once (plain node, emitted JavaScript)", () => {
       console.log(JSON.stringify(out));
     `);
     const out = execFileSync(process.execPath, ["check.js"], { cwd: dir, encoding: "utf-8" });
-    expect(JSON.parse(out)).toEqual({ ID: 14, US: 14, changed: 14, restored: 14, counters: true });
+    expect(JSON.parse(out)).toEqual({ ID: 14, US: 14, fromPack: 14, changed: 14, restored: 14, counters: true });
+  });
+});
+
+describe("the US pack is a separate package (ADR-027 Amendment 2)", () => {
+  const read = (file: string) => fs.readFileSync(fileURLToPath(new URL(`../${file}`, import.meta.url)), "utf-8");
+  const files = (dir: string) => fs.readdirSync(fileURLToPath(new URL(`../${dir}`, import.meta.url)), { recursive: true, encoding: "utf-8" })
+    .filter(f => f.endsWith(".ts")).map(f => `${dir}/${f.split(path.sep).join("/")}`);
+  const sources = (file: string) => [...read(file).matchAll(/(?:from|import)\s*\(?\s*"([^"]+)"/g)].map(m => m[1]!);
+
+  it("imports only core and its own files", () => {
+    const own = files("packages/adapter-us/src");
+    expect(own.length).toBeGreaterThan(20);
+    for (const file of own) for (const s of sources(file)) expect(s, file).toMatch(/^(@deers-rock\/core(\/contracts)?|\.\/us-[a-z-]+\.js)$/);
+  });
+
+  it("is imported by src only where the country is chosen and in the US experiment", () => {
+    const users = files("src").filter(f => sources(f).some(s => s.includes("adapter-us"))).sort();
+    expect(users).toEqual(["src/experiment/us-baseline.ts", "src/experiment/us-ccsr-output.ts", "src/locale/configure-country.ts"]);
+  });
+
+  it("is labelled uncalibrated in the constant, the package description and the README", () => {
+    expect(us.US_CALIBRATION_STATUS).toBe("uncalibrated");
+    expect(JSON.parse(read("packages/adapter-us/package.json")).description).toMatch(/uncalibrated/i);
+    expect(read("packages/adapter-us/README.md").split("\n").slice(0, 4).join("\n")).toMatch(/uncalibrated/i);
   });
 });

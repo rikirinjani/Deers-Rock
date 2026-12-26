@@ -9,7 +9,7 @@
  *
  * Deterministic constants: no RNG, no clock.
  */
-import type { IEdDemand } from "./contracts.js";
+import type { IEdDemand } from "@deers-rock/core/contracts";
 import { US_STAFFED_BEDS_2024 } from "./us-staffing.js";
 
 export const US_ED_VISITS_2022 = 155_400_000;

@@ -22,7 +22,7 @@
  */
 import type {
   ClaimContext, ClaimDraft, DenialCode, IClaimLifecycle, VerificationOutcome,
-} from "./contracts.js";
+} from "@deers-rock/core/contracts";
 import { assignMsDrg, drgPayment, hasFamilyProcedure, icdCategory } from "./us-drg.js";
 import type { DrgAssignment } from "./us-drg.js";
 

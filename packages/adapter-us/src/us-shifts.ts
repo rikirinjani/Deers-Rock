@@ -17,9 +17,7 @@
  * week (36 h) and rotate by unit policy; this pattern is a coverage-parity
  * placeholder, not a surveyed schedule (M10.5c).
  */
-import type { IShiftSchedule } from "./contracts.js";
-import type { RosterPattern, ShiftSlot } from "../agent/roster.js";
-import type { Shift } from "../agent/types.js";
+import type { IShiftSchedule, RosterPattern, ShiftSlot, Shift } from "@deers-rock/core/contracts";
 
 const TICKS_PER_DAY = 1440;
 const START_MINUTE_OF_DAY = 18 * 60; // calendar.ts START_HOUR 18:00

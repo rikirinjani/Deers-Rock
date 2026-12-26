@@ -5,8 +5,7 @@
  * draw discipline), not clinical or financial validity.
  */
 import { describe, it, expect, afterEach } from "vitest";
-import { USPayerAssigner, US_PAYER_MIX_UNDER_65 } from "../src/engine/billing/us-payer.js";
-import { USClaimLifecycle, US_TERMS, US_DENIALS } from "../src/engine/billing/us-claims.js";
+import { USPayerAssigner, US_PAYER_MIX_UNDER_65, USClaimLifecycle, US_TERMS, US_DENIALS } from "@deers-rock/adapter-us";
 import {
   useClaimLifecycle, usePayerAssigner, resetClaimLifecycle, resetPayerAssigner,
 } from "../src/engine/billing/registry.js";

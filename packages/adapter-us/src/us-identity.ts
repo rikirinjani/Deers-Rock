@@ -13,8 +13,7 @@
  * are common public-record names, and religion/occupation weights are rough placeholders; a catchment-area
  * population is not modelled.
  */
-import type { Address, Gender, Identity, MaritalStatus, Religion } from "../identity/types.js";
-import type { IIdentityLocale } from "./contracts.js";
+import type { Address, Gender, Identity, MaritalStatus, Religion, IIdentityLocale } from "@deers-rock/core/contracts";
 import { pickState, US_STATE_BY_FIPS } from "./us-geography.js";
 import { SIM_REFERENCE_YEAR, C } from "@deers-rock/core";
 

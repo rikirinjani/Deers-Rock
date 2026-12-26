@@ -1,8 +1,7 @@
 /** Epic X M10.5c: US clinical staffing per bed (BLS OEWS 2025 / AHA 2024); Indonesian roster unchanged. */
 import { describe, it, expect, afterEach } from "vitest";
 import { generateAgentPool, resetAgentCounter } from "../src/agent/generator.js";
-import { useUSLocale, resetLocale } from "../src/locale/us-locale.js";
-import { USStaffing, US_STAFF_PER_BED, US_STAFFED_BEDS_2024, US_HOSPITAL_EMPLOYMENT_2025 } from "../src/locale/us-staffing.js";
+import { useUSLocale, resetLocale, USStaffing, US_STAFF_PER_BED, US_STAFFED_BEDS_2024, US_HOSPITAL_EMPLOYMENT_2025 } from "@deers-rock/adapter-us";
 import { IndonesiaStaffing } from "../src/locale/indonesia.js";
 import type { AgentRole } from "../src/agent/types.js";
 

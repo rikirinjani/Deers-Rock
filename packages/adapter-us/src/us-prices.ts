@@ -13,10 +13,9 @@
  * clinical protocols are keyed to them; the real FDA formulary arrives with
  * the US clinical content in M10.5b.
  */
-import type { ChargeCategory, RoomClass } from "../../patient/schema.js";
+import type { EngineChargeCategory as ChargeCategory, RoomClass, IChargePolicy, IPriceBook } from "@deers-rock/core/contracts";
 import { DRUG_CATALOG, findDrug } from "@deers-rock/core";
-import { US_NADAC_BY_CODE } from "../../locale/us-nadac.js";
-import type { IChargePolicy, IPriceBook } from "./contracts.js";
+import { US_NADAC_BY_CODE } from "./us-nadac.js";
 
 const CONFIG = { countryCode: "US", currency: "USD", displayName: "United States (Medicare/MS-DRG)", currencyMinorUnits: 2 };
 
@@ -97,7 +96,7 @@ export const US_AMBULANCE_FEES = { BLS: { base: 1_200, perKm: 15 }, ALS: { base:
 
 /** code -> USD billed price, computed once at module load. */
 /**
- * Billed unit price. Drugs with a CMS NADAC rate (locale/us-nadac.ts, M10.5c pilot) use the real acquisition cost
+ * Billed unit price. Drugs with a CMS NADAC rate (us-nadac.ts, M10.5c pilot) use the real acquisition cost
  * x US_PHARMACY_MARKUP (the markup itself is still an unsourced placeholder); the rest keep the placeholder derived
  * from the Indonesian cost. Prices stay in whole cents (the price-book invariant), so a one-tablet generic bills at
  * a few cents; the 3x markup is the unsourced part (US chargemaster markups on generics are far higher).

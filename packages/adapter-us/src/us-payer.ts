@@ -11,8 +11,7 @@
  * disability and ESRD eligibility below 65, CHIP/Medicaid for children, and the 1 % uninsured aged 65+
  * are not modelled.
  */
-import type { PayerType } from "../../patient/schema.js";
-import type { IPayerAssigner, PayerPatientFacts } from "./contracts.js";
+import type { PayerType, IPayerAssigner, PayerPatientFacts } from "@deers-rock/core/contracts";
 
 /**
  * Census Bureau, Health Insurance Coverage in the United States: 2024 (P60-288), Table A-1, "Under 65 years",

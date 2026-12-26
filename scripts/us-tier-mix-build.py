@@ -1,4 +1,4 @@
-"""Generates src/locale/us-tier-mix.ts from docs/us-tier-mix-seeds70-79.json (us-baseline --measure-tier output, aggregated).
+"""Generates packages/adapter-us/src/us-tier-mix.ts from docs/us-tier-mix-seeds70-79.json (us-baseline --measure-tier output, aggregated).
 Usage: python -I -X utf8 scripts/us-tier-mix-build.py   (run from the repo root)"""
 import json
 
@@ -19,5 +19,5 @@ for k, v in d["byIcd"].items():
     out.append(f"  {k}: [{v['n']}, {round(v['sum'] / v['n'], 5)}],")
 out.append("};")
 out.append("")
-open("src/locale/us-tier-mix.ts", "w", encoding="utf-8", newline="\n").write("\n".join(out))
+open("packages/adapter-us/src/us-tier-mix.ts", "w", encoding="utf-8", newline="\n").write("\n".join(out))
 print(len(d["byIcd"]), "codes")

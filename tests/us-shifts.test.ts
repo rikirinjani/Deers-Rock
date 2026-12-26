@@ -4,8 +4,7 @@
  * rest, and that fatigue illness does not trigger at the end of a normal shift.
  */
 import { describe, it, expect, afterEach } from "vitest";
-import { usShiftAt, usRosteredShift, USShiftSchedule } from "../src/locale/us-shifts.js";
-import { useUSLocale, resetLocale } from "../src/locale/us-locale.js";
+import { usShiftAt, usRosteredShift, USShiftSchedule, useUSLocale, resetLocale } from "@deers-rock/adapter-us";
 import { getShiftSchedule } from "../src/locale/registry.js";
 import { shiftAt, rosteredShift, rosterStatus } from "../src/agent/roster.js";
 import { FATIGUE_CRITICAL } from "../src/agent/system.js";

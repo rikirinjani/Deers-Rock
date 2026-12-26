@@ -13,7 +13,7 @@
  * CALIBRATION PENDING: costUsd is an unsourced placeholder per-unit
  * acquisition cost (M10.5c: CMS NADAC / ASP files).
  */
-import type { DrugEntry } from "../engine/drug-catalog.js";
+import type { DrugEntry } from "@deers-rock/core/contracts";
 
 export const US_EXTRA_DRUGS: readonly DrugEntry[] = [
   // Substitutes for off-formulary drugs

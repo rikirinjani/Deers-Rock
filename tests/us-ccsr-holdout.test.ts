@@ -2,12 +2,12 @@ import { describe, it, expect, afterEach } from "vitest";
 import { readFileSync } from "node:fs";
 import { drawHoldout, HOLDOUT_SEED, HOLDOUT_DATE, MAPPING_AT_DRAW, MAPPING_NOTE } from "../scripts/us-ccsr-holdout-draw.js";
 import { ratioBySeed, report, wilson, type BaselineFile } from "../scripts/us-holdout-compare.js";
-import { US_CCSR_HOLDOUT } from "../src/locale/us-ccsr-holdout.js";
-import { US_HCUP_CCSR_2023 } from "../src/locale/us-hcup-ccsr.js";
+import {
+  US_CCSR_HOLDOUT, US_HCUP_CCSR_2023, resetLocale, useUSLocale, US_ALL_STAY_DEATH_RATE_2023, US_ICD_TO_CCSR,
+  US_MEAN_LOS_DAYS_2023, USStayOutcomes, usDeathRate, usMeanLosDays, usMeanTierProbability,
+} from "@deers-rock/adapter-us";
 import { outsideScenario, principalDiagnosis, summariseByCcsr, UNMAPPED } from "../src/experiment/us-ccsr-output.js";
 import { getStayOutcomes, resetStayOutcomes } from "../src/locale/registry.js";
-import { resetLocale, useUSLocale } from "../src/locale/us-locale.js";
-import { US_ALL_STAY_DEATH_RATE_2023, US_ICD_TO_CCSR, US_MEAN_LOS_DAYS_2023, USStayOutcomes, usDeathRate, usMeanLosDays, usMeanTierProbability } from "../src/locale/us-stay-outcomes.js";
 
 afterEach(() => { resetLocale(); resetStayOutcomes(); });
 

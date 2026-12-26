@@ -9,8 +9,7 @@
  * observances; moving holidays (Thanksgiving) are fixed to 2026 because the
  * simulation clock starts 2026-06-15.
  */
-import type { CalendarDate, CalendarEvent } from "../engine/calendar.js";
-import type { ICalendar } from "./contracts.js";
+import type { CalendarDate, CalendarEvent, ICalendar } from "@deers-rock/core/contracts";
 import { isInRange } from "@deers-rock/core";
 
 export function usEvents(date: CalendarDate): CalendarEvent[] {

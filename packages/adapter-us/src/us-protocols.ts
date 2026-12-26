@@ -17,8 +17,7 @@
  * (us-drugs.ts); lab and imaging labels that the engine cannot order
  * (e.g. "Lactate") state intent and are skipped, as in the shared protocols.
  */
-import type { ClinicalAction } from "../engine/clinical-knowledge.js";
-import type { IProtocolSet } from "./contracts.js";
+import type { ClinicalAction, IProtocolSet } from "@deers-rock/core/contracts";
 
 const SEPSIS_BUNDLE: ClinicalAction[] = [
   { type: "lab", label: "Blood culture", priority: 10, detail: "blood_culture" },

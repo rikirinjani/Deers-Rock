@@ -7,14 +7,14 @@
     "deers-rock": "./bin/deers-rock.js"
   },
   "scripts": {
-    "build": "tsc -b packages/core && tsc",
-    "dev": "tsc -b packages/core && tsx src/cli/index.ts up 3000",
+    "build": "tsc -b packages/core packages/adapter-us && tsc",
+    "dev": "tsc -b packages/core packages/adapter-us && tsx src/cli/index.ts up 3000",
     "start": "node dist/cli/index.js up",
     "start:env": "node --env-file=.env dist/cli/index.js up",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:ci": "vitest run --pool=threads --poolOptions.threads.singleThread --sequence.shuffle=false",
-    "lint": "tsc -b packages/core && tsc --noEmit",
+    "lint": "tsc -b packages/core packages/adapter-us && tsc --noEmit",
     "verify:facts": "tsx scripts/verify-facts.ts"
   },
   "repository": {
@@ -36,6 +36,7 @@
     "vitest": "^3.1.2"
   },
   "dependencies": {
+    "@deers-rock/adapter-us": "0.5.0",
     "@deers-rock/core": "0.5.0",
     "better-sqlite3": "^12.11.1"
   },

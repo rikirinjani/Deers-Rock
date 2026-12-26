@@ -6,8 +6,7 @@
 // The registries set the Indonesian defaults that "ID" goes back to; the US pack itself does not load them.
 import "./registry.js";
 import "../engine/billing/registry.js";
-import { useUSLocale, resetLocale } from "./us-locale.js";
-import { useUSAdapter, resetBillingAdapter } from "../engine/billing/us-adapter.js";
+import { useUSLocale, resetLocale, useUSAdapter, resetBillingAdapter } from "@deers-rock/adapter-us";
 
 export type Country = "US" | "ID";
 

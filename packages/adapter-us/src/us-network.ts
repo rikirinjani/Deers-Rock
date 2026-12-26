@@ -13,8 +13,7 @@
  * CALIBRATION PENDING: facility mix, distances and transfer reasons are
  * placeholders; transfer rates and sources come from M10.5c.
  */
-import type { ReferralFacility } from "../identity/types.js";
-import type { IReferralNetwork } from "./contracts.js";
+import type { ReferralFacility, IReferralNetwork } from "@deers-rock/core/contracts";
 
 const TIER: Record<string, number> = {
   "Rural Health Clinic": 1, "Urgent Care": 1,

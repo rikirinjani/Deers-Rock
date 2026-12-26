@@ -18,8 +18,7 @@
  * us-prices.ts (placeholder: derived from the Indonesian cost, or costUsd for
  * the US-only drugs in us-drugs.ts).
  */
-import type { IFormulary } from "./contracts.js";
-import type { DrugEntry } from "../engine/drug-catalog.js";
+import type { IFormulary, DrugEntry } from "@deers-rock/core/contracts";
 import { US_EXTRA_DRUGS, US_SUBSTITUTES, US_DRUG_INTERACTIONS, US_DRUG_CONTRAINDICATIONS } from "./us-drugs.js";
 
 export const US_UNAVAILABLE_DRUGS: readonly string[] = ["BET", "HYS", "RAN"];

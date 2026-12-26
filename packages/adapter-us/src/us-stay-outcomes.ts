@@ -1,7 +1,7 @@
 /**
  * US inpatient stay outcomes (Epic X M10.5c step E): length of stay and in-hospital death by principal diagnosis.
  *
- * Source: HCUP National Inpatient Sample 2023 by CCSR category (src/locale/us-hcup-ccsr.ts, docs/us-calibration-targets.md
+ * Source: HCUP National Inpatient Sample 2023 by CCSR category (us-hcup-ccsr.ts, docs/us-calibration-targets.md
  * T-LOS-1 and T-LOS-2). The engine's 3-character ICD-10 categories are mapped to CCSR categories by hand below
  * (MY MAPPING, for Research OC review; CCSR is defined on full ICD-10-CM codes, so a 3-character category can span
  * several CCSR categories and the nearest one is used). Compared with the official HCUP file on 2026-12-25; six links
@@ -25,7 +25,7 @@
  *
  * Deterministic constants: no RNG, no clock.
  */
-import type { IStayOutcomes } from "./contracts.js";
+import type { IStayOutcomes } from "@deers-rock/core/contracts";
 import { US_HCUP_CCSR_2023 } from "./us-hcup-ccsr.js";
 import { US_TIER_BY_ICD, US_TIER_GLOBAL } from "./us-tier-mix.js";
 

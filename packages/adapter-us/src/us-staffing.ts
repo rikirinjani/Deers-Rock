@@ -17,8 +17,7 @@
  *
  * Deterministic constants: no RNG, no clock.
  */
-import type { IStaffing } from "./contracts.js";
-import type { AgentRole } from "../agent/types.js";
+import type { IStaffing, AgentRole } from "@deers-rock/core/contracts";
 
 export const US_STAFFED_BEDS_2024 = 907_216;
 

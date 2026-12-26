@@ -6,7 +6,7 @@
  *   npx tsx src/experiment/us-baseline.ts --seed 0 --ticks 14400 --patients 50 --result out.json
  *
  * Reads outcome records (append-only, one per closed inpatient encounter), so cleanup pruning does not bias them.
- * --holdout switches on the hold-out evaluation mode (the categories in src/locale/us-ccsr-holdout.ts use the all-stay
+ * --holdout switches on the hold-out evaluation mode (the categories in US_CCSR_HOLDOUT of the US pack use the all-stay
  * averages); --pooled-suppressed gives categories with a suppressed HCUP death rate a pooled body-system rate instead of 0.
  * Without them the US pack runs as usual. byIcd uses the diagnosis in the outcome record (the patient's first
  * listed one); byCcsr uses the encounter's principal diagnosis, which is what the stay-outcomes seam used.
@@ -16,8 +16,7 @@ import { writeFileSync } from "node:fs";
 import { createWorld, step } from "../engine/world.js";
 import { configureCountry } from "../locale/configure-country.js";
 import { useStayOutcomes } from "../locale/registry.js";
-import { US_CCSR_MAPPING_VERSION, USStayOutcomes } from "../locale/us-stay-outcomes.js";
-import { US_CCSR_HOLDOUT } from "../locale/us-ccsr-holdout.js";
+import { US_CCSR_MAPPING_VERSION, USStayOutcomes, US_CCSR_HOLDOUT } from "@deers-rock/adapter-us";
 import { principalDiagnosis, summariseByCcsr, summariseSuppressed, type ClosedStay } from "./us-ccsr-output.js";
 
 const TICKS_PER_DAY = 1440;

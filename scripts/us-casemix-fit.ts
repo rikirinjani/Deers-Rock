@@ -3,10 +3,8 @@
 // generator's diagnosis draw (1-3 weighted draws without replacement; the principal diagnosis is the lowest
 // priority = 100 - weight, i.e. the heaviest drawn code) on a fixed sample of US patients and iterates a
 // proportional fit of one multiplier per HCUP group. Usage: npx tsx scripts/us-casemix-fit.ts [calSeed] [valSeed]
-import { useUSLocale } from "../src/locale/us-locale.js";
+import { useUSLocale, US_DIAGNOSES, USCaseMix } from "@deers-rock/adapter-us";
 import { generatePatient, resetPatientCounter } from "../src/patient/generator.js";
-import { US_DIAGNOSES } from "../src/locale/us-casemix.js";
-import { USCaseMix } from "../src/locale/us-casemix.js";
 
 /** HCUP SB#277 (2018): percent of stays by principal diagnosis group, with the ICD-10 prefixes of my mapping. */
 export const HCUP_GROUPS: { name: string; target: number; codes: string[] }[] = [

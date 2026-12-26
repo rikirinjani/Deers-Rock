@@ -4,9 +4,7 @@
 // Descriptive only, no verdict.
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { US_HCUP_CCSR_2023 } from "../src/locale/us-hcup-ccsr.js";
-import { US_ICD_TO_CCSR, usDeathRateSuppressed, usMeanTierProbability, usPooledDeathRate } from "../src/locale/us-stay-outcomes.js";
-import { US_TIER_BY_ICD } from "../src/locale/us-tier-mix.js";
+import { US_HCUP_CCSR_2023, US_ICD_TO_CCSR, usDeathRateSuppressed, usMeanTierProbability, usPooledDeathRate, US_TIER_BY_ICD } from "@deers-rock/adapter-us";
 import { ratioBySeed, suppressedSection, type BaselineFile } from "./us-holdout-compare.js";
 
 /** Stays outside scenario windows over all stays, us-v1 (seeds 80-89): 3,247 of 3,740 (docs/us-calibration-targets.md). */

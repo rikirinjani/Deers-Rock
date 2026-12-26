@@ -1,6 +1,6 @@
 import type { Identity } from "../identity/types.js";
-import type { PayerType, Gender } from "@deers-rock/core/contracts";
-export type { PayerType, Gender } from "@deers-rock/core/contracts";
+import type { PayerType, Gender, RoomClass, EngineChargeCategory as ChargeCategory } from "@deers-rock/core/contracts";
+export type { PayerType, Gender, RoomClass, EngineChargeCategory as ChargeCategory } from "@deers-rock/core/contracts";
 
 export interface Patient {
   id: string;
@@ -158,8 +158,6 @@ export interface Encounter {
   lastRoomDayBilled?: number;
 }
 
-export type RoomClass = "vvip" | "vip" | "kelas-1" | "kelas-2" | "kelas-3" | "icu" | "hcu" | "nicu" | "picu";
-
 export interface Bed {
   id: string;
   ward: string;
@@ -304,11 +302,6 @@ export interface MedicalChart {
 }
 
 // ─── Finance / Billing ───
-// ADR-015 D1/D7: "dialysis" and "radiotherapy" added (additive union growth —
-// previously fully-simulated departments that billed zero; no consumer switches
-// exhaustively on this union, grouping is by string).
-export type ChargeCategory = "lab" | "radiology" | "pharmacy" | "surgery" | "room" | "consult" | "emergency" | "respiratory" | "supply" | "administration" | "dialysis" | "radiotherapy" | "ambulance";
-
 export interface Charge {
   id: string;
   encounterId: string;
