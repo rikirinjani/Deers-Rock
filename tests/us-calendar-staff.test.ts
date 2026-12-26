@@ -5,7 +5,7 @@
  */
 import { describe, it, expect, afterEach } from "vitest";
 import { USIdentityLocale, usEvents, US_DIAGNOSES, useUSLocale, resetLocale, useUSAdapter, resetBillingAdapter } from "@deers-rock/adapter-us";
-import { indonesiaEvents } from "../src/locale/indonesia-calendar.js";
+import { indonesiaEvents } from "@deers-rock/adapter-indonesia";
 import { getCalendar } from "../src/locale/registry.js";
 import { tickToDate, formatCalendarDate, getActiveEvents, getEventSummary, type CalendarDate } from "../src/engine/calendar.js";
 import { generateAgent, generateAgentPool, resetAgentCounter } from "../src/agent/generator.js";

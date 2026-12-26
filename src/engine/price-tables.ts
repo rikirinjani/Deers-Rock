@@ -1,7 +1,7 @@
 /**
  * ADR-015 D1/D7 — Item-level price lookups (Epic IX Phase 1).
  *
- * Epic X M10.4: the Indonesian tables moved to billing/indonesia-prices.ts and
+ * Epic X M10.4: the Indonesian tables moved to packages/adapter-indonesia and
  * every lookup now goes through the active IPriceBook (billing/registry.ts), so
  * a country adapter swaps the whole price list. A table miss falls back to the
  * active IChargePolicy flat rate (the old CHARGE_RATES behaviour for Indonesia).

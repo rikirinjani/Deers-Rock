@@ -2,7 +2,7 @@
 import { describe, it, expect } from "vitest";
 import { PROCEDURES, surgeryResultHandler } from "../src/engine/surgery.js";
 import { ICD_PROTOCOLS } from "../src/engine/clinical-knowledge.js";
-import { SURGERY_PRICES } from "../src/engine/billing/indonesia-prices.js";
+import { SURGERY_PRICES } from "@deers-rock/adapter-indonesia";
 import { US_SURGERY_PRICES } from "@deers-rock/adapter-us";
 import { createWorld } from "../src/engine/world.js";
 import { createClock } from "../src/engine/clock.js";

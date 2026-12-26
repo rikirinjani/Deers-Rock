@@ -1,6 +1,6 @@
 /**
  * ICD-9-CM procedures by diagnosis, for the medical charts of every country (split from ina-cbg.ts,
- * Epic X M10.6). The Indonesian tariffs stay in ina-cbg.ts.
+ * Epic X M10.6). The Indonesian tariffs are in packages/adapter-indonesia.
  */
 
 /**

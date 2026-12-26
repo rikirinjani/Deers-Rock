@@ -2,8 +2,7 @@
  * Indonesian shift schedule: pagi 07-14, siang 14-21, malam 21-07 (RSUD pattern, Epic VI M6.1),
  * moved verbatim from agent/roster.ts so the locale seam can default to it without an import cycle.
  */
-import type { RosterPattern, ShiftSlot } from "../agent/roster.js";
-import type { Shift } from "../agent/types.js";
+import type { RosterPattern, Shift, ShiftSlot } from "@deers-rock/core/contracts";
 
 const TICKS_PER_DAY = 1440;
 const START_MINUTE_OF_DAY = 18 * 60; // calendar.ts START_HOUR 18:00

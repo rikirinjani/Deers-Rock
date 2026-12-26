@@ -15,5 +15,5 @@
   },
   "include": ["src"],
   "exclude": ["tests", "bin", "dist", "scripts"],
-  "references": [{ "path": "./packages/core" }, { "path": "./packages/adapter-us" }]
+  "references": [{ "path": "./packages/core" }, { "path": "./packages/adapter-indonesia" }, { "path": "./packages/adapter-us" }]
 }

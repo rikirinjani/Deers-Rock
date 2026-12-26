@@ -29,8 +29,7 @@ import type { HospitalState } from "./state-store.js";
 import type { RoomClass } from "../patient/schema.js";
 import type { AdmissionEntry } from "./scenario-demand.js";
 import type { Closure } from "./scenario-routing.js";
-import { getChargePolicy } from "./billing/registry.js";
-import { inferSeverity, lookupCbgTariff } from "./ina-cbg.js";
+import { getChargePolicy, activeCaseTariff } from "./billing/registry.js";
 
 export type SpillRule = "hospital-absorbs" | "patient-pays-difference";
 
@@ -162,6 +161,7 @@ export function reportFromRecord(rec: RunRecord, cfg: MoneyConfig = {}): Scenari
   const paidShare = cfg.bpjsClaimPaidShare ?? 1;
   const cbgPayers = new Set(cfg.cbgPayers ?? ["BPJS Kesehatan", "BPJS Ketenagakerjaan"]);
   const policy = getChargePolicy();
+  const caseTariff = activeCaseTariff();
   const listPrice = (rc: string) => Math.round(policy.baseRate("room") * policy.roomClassMultiplier(rc));
   const costPerDay = (rc: string) =>
     cfg.costPerBedDayIdr?.[rc as RoomClass] ?? Math.round(listPrice(rc) * (cfg.costRatioOfListRate ?? 0.6));
@@ -192,7 +192,7 @@ export function reportFromRecord(rec: RunRecord, cfg: MoneyConfig = {}): Scenari
     const isPackage = cbgPayers.has(e.payer);
     if (isPackage) {
       if (dischargeTick <= endTick && dischargeTick >= warmup) {
-        const tariff = lookupCbgTariff(e.primaryDiagnosis, inferSeverity(e.diagnosisCodes).level)?.tariffIdr;
+        const tariff = caseTariff.lookup(e.primaryDiagnosis, caseTariff.inferSeverity(e.diagnosisCodes).level)?.tariffIdr;
         if (tariff === undefined) bpjsWithoutTariff++;
         else bpjsPackageIdr += tariff * paidShare;
       }

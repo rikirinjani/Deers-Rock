@@ -5,11 +5,10 @@
  * billingHandler, moved behind IClaimLifecycle with NO behaviour change
  * (ADR-015 D3/D5/D8 semantics, rng draw order and counts preserved).
  */
-import { lookupCbgTariff, inferSeverity } from "../ina-cbg.js";
-import { PRIVATE_TIERS } from "../../patient/schema.js";
+import { lookupCbgTariff, inferSeverity } from "./ina-cbg.js";
 import type {
   ClaimContext, ClaimDraft, DenialCode, IClaimLifecycle, VerificationOutcome,
-} from "./contracts.js";
+} from "@deers-rock/core/contracts";
 
 const JR_TICK_CAP = 30 * 24 * 60; // 30-day Jasa Raharja treatment cap (in ticks / minutes)
 
@@ -22,6 +21,24 @@ export const ID_DENIALS: Record<string, DenialCode> = {
   invalid_principal_dx: { code: "invalid_principal_dx", description: "Principal diagnosis has no tariff mapping", category: "coding", recoverable: false },
   procedure_not_documented: { code: "procedure_not_documented", description: "Billed procedure not documented on chart", category: "documentation", recoverable: false },
 };
+
+/**
+ * ADR-015 D3 (Epic IX Phase 2): private-insurance tier data table.
+ * Replaces the flat 70% coverage with 3 tiers (80/90/100% coverage,
+ * 10/5/0% co-pay). No annual policy ceiling in wave 1 (deferred, D10).
+ * Tier selection is deterministic — see `selectPrivateTier` below.
+ */
+export interface PrivateTier {
+  name: string;
+  coverage: number;   // fraction of totalCharges covered (0.80 | 0.90 | 1.00)
+  coPay: number;      // patient out-of-pocket fraction (0.10 | 0.05 | 0.00)
+}
+
+export const PRIVATE_TIERS: PrivateTier[] = [
+  { name: "private-basic",   coverage: 0.80, coPay: 0.10 },
+  { name: "private-standard",coverage: 0.90, coPay: 0.05 },
+  { name: "private-premium", coverage: 1.00, coPay: 0.00 },
+];
 
 /**
  * ADR-015 D5: deterministic private-insurance tier selection (zero rng).

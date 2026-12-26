@@ -16,7 +16,7 @@ import { outpatientHandler } from "../src/engine/outpatient.js";
 import type { ReferralLetter } from "../src/identity/types.js";
 import type { HospitalState } from "../src/engine/state-store.js";
 import type { Encounter } from "../src/patient/schema.js";
-import { injuryMechanism } from "../src/engine/billing/indonesia-payer.js";
+import { injuryMechanism } from "@deers-rock/adapter-indonesia";
 
 const q = () => new EventQueue();
 function clockAt(tick: number) { const c = createClock(60, 1); c.tick = tick; c.hospitalTimeMs = tick * 60_000; return c; }

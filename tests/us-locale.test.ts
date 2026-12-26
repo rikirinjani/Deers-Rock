@@ -8,7 +8,7 @@ import {
   USIdentityLocale, IDENTITY_DRAWS, US_REFERENCE_YEAR, resetMrnCounter, US_STATES, US_TOTAL_POP, pickState,
   USReferralNetwork, US_FACILITIES, useUSLocale, resetLocale, useUSAdapter, resetBillingAdapter,
 } from "@deers-rock/adapter-us";
-import { IndonesiaReferralNetwork } from "../src/locale/indonesia.js";
+import { IndonesiaReferralNetwork } from "@deers-rock/adapter-indonesia";
 import { getIdentityLocale, getReferralNetwork } from "../src/locale/registry.js";
 import { generatePatient } from "../src/patient/generator.js";
 import { reachableByRoad } from "../src/referral/ambulance.js";

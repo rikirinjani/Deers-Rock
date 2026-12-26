@@ -1,6 +1,6 @@
 /** Indonesian event table (holidays, Ramadhan, seasonal): moved from engine/calendar.ts unchanged. */
-import type { CalendarDate, CalendarEvent } from "../engine/calendar.js";
-import { isInRange } from "./calendar-util.js";
+import type { CalendarDate, CalendarEvent } from "@deers-rock/core/contracts";
+import { isInRange } from "@deers-rock/core";
 
 export function indonesiaEvents(date: CalendarDate): CalendarEvent[] {
   const events: CalendarEvent[] = [];

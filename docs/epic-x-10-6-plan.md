@@ -1,19 +1,31 @@
 # Epic X, M10.6: Productization — plan
 
-**Status:** steps 1 and 2 done 2026-12-25; ADR-027 Amendment 2 accepted by the owner the same day. Step 3 is next, see its blocker below. **Decision (owner, 2026-11-04):** npm workspaces plus TypeScript project references (option A); the single-package subpath-export option is rejected. **Depends on:** 10.5c (package move starts after calibration, so the `us-*` files are not edited in two places at once).
+**Status:** steps 1 and 2 done 2026-12-25; ADR-027 Amendment 2 accepted by the owner the same day. Step 3 done 2026-12-26. Step 4 done the same day except the app/API config field. What remains: see "Left after steps 3 and 4". **Decision (owner, 2026-11-04):** npm workspaces plus TypeScript project references (option A); the single-package subpath-export option is rejected. **Depends on:** 10.5c (package move starts after calibration, so the `us-*` files are not edited in two places at once).
 
 ## Steps
 
 | # | Output | Size |
 |---|---|---|
 | 1 | ADR-027 amendment: workspaces + project references, package boundaries, versioning, "uncalibrated" labelling | S |
-| 2 | Contracts and the types they need into `packages/core/src/contracts` (`@deers-rock/core/contracts`), re-exported by `src/locale/contracts.ts` and `src/engine/billing/contracts.ts`; delete the drift test. The two registries stay in `src` until step 4 | M |
-| 3 | Adapters into packages: Indonesian pack to `adapter-indonesia` (also closes the 10.2 leftovers: `ina-cbg.ts`, `price-tables.ts`, 205-drug catalogue behind a price/catalogue seam), US pack to `adapter-us` | M |
-| 4 | Both `registry.ts` files into core, without the Indonesian default; `configureCountry("US" \| "ID")`: locale + billing adapter selected together, the app sets the default; app/API config field | S |
+| 2 | Contracts and the types they need into `packages/core/src/contracts` (`@deers-rock/core/contracts`), re-exported by `src/locale/contracts.ts` and `src/engine/billing/contracts.ts`; delete the drift test | M |
+| 3 | **Done.** Adapters into packages: Indonesian pack to `adapter-indonesia` (also closes the 10.2 leftovers: `ina-cbg.ts`, `price-tables.ts`, 205-drug catalogue behind a price/catalogue seam), US pack to `adapter-us` | M |
+| 4 | **Done, except the config field.** Both `registry.ts` files into core, without the Indonesian default; `configureCountry("US" \| "ID")`: locale + billing adapter selected together, the app sets the default; app/API config field | S |
 | 5 | Package metadata, exports, semver, README per package; CI build from a clean clone; private registry first | S |
 | 6 | Demo script (US and Indonesian world side by side) and client guide | S |
 
-**Blocker for step 3:** the country packs use engine code at runtime (clock, drug catalogue, diagnosis pool, identity generator and data, world counters). Adapters may import core only, so each of these first has to move to core or be passed in. Packages then hold running code, so tests, CI and the runtime image need them built and installed.
+**How steps 3 and 4 were done**
+- Core now holds the running code that both packs and the engine share: random numbers, counters, reference year, base drug catalogue, diagnosis list and the 14 country slots. Each exists once per process (`tests/core-single-instance.test.ts`).
+- `packages/adapter-indonesia` holds the Indonesian pack: identity and region data, referral geography, payers, claims, INA-CBG tariffs, prices, calendar, shifts and the other locale parts. `packages/adapter-us` holds the US pack. Both import core only.
+- `src/locale/registry.ts` and `src/engine/billing/registry.ts` stay in `src`, but only register the Indonesian pack as the default. `configureCountry` is in `src/locale/configure-country.ts`.
+- The AI coder and the layout money model need INA-CBG tariffs outside billing. They read them through core (`activeCaseTariff`). This is not a country slot: US worlds use INA-CBG there too, as before.
+- Build, lint, CI and the runtime image build the packages first. Tests read them from source.
+
+**Left after steps 3 and 4**
+- Step 4: a country setting in the app and API. Today only code can call `configureCountry`.
+- Steps 5 and 6.
+- Indonesian parts that are still active in US worlds: INA-CBG in the AI coder, Puskesmas in discharge planning, the ambulance base region, the "BPJS Kesehatan" fallback in `finance.ts`, IDR in FHIR claims, SIRS and scenario texts. Changing them changes US results, so it is separate work.
+- The base drug catalogue and diagnosis list in core are Indonesian data (names, `costIdr`). The US pack is computed from them.
+- The older `AdapterRegistry` class stays in core, because `packages/adapter-khanza` and the procedure-code test use it. `adapter-khanza` does not compile (see ROADMAP 10.6).
 
 **Separate owner decision:** the rename of the `…Idr` fields (see Preconditions). It is not part of any step.
 

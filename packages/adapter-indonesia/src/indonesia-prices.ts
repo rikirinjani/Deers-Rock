@@ -7,9 +7,9 @@
  * Tipe C regional tariff bands (2023-2025 ranges); first-pass calibration
  * guesses isolated here so recalibration is data-only, never code.
  */
-import { DRUG_CATALOG } from "../drug-catalog.js";
+import { DRUG_CATALOG } from "@deers-rock/core";
 import { PHARMACY_MARKUP } from "./indonesia-charges.js";
-import type { IPriceBook } from "./contracts.js";
+import type { IPriceBook } from "@deers-rock/core/contracts";
 
 /** code → Math.round(costIdr × PHARMACY_MARKUP), computed once at module load. */
 export const DRUG_PRICES: ReadonlyMap<string, number> = new Map(

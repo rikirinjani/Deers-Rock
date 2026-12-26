@@ -11,7 +11,7 @@ import {
 import { activeCatalog, findDrug } from "../src/engine/drug-catalog.js";
 import { centralSupplyInit } from "../src/engine/central-supply.js";
 import { getDoseRange, checkDrugAllergy } from "../src/engine/pharmacy-knowledge.js";
-import { IndonesiaFormulary } from "../src/locale/indonesia.js";
+import { IndonesiaFormulary } from "@deers-rock/adapter-indonesia";
 import { getFormulary } from "../src/locale/registry.js";
 import { DRUG_CATALOG } from "../src/engine/drug-catalog.js";
 import { MEDICATIONS, formularyMedications } from "../src/engine/pharmacy.js";

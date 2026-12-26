@@ -7,7 +7,7 @@ import {
   US_DIAGNOSES, US_EXCLUDED_CODES, US_EXTRA_DIAGNOSES, USCaseMix, useUSLocale, resetLocale, useUSAdapter,
   resetBillingAdapter, assignMsDrg,
 } from "@deers-rock/adapter-us";
-import { IndonesiaCaseMix } from "../src/locale/indonesia.js";
+import { IndonesiaCaseMix } from "@deers-rock/adapter-indonesia";
 import { ICD10_DIAGNOSES } from "../src/patient/icd-pool.js";
 import { getCaseMix } from "../src/locale/registry.js";
 import { groupForIcd, NO_ACUTE_SIGNATURE } from "../src/engine/illness-model.js";

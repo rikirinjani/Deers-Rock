@@ -3,20 +3,16 @@
  * geography (Epic X M10.5a). Name and phone hooks are left out on purpose: the
  * patient generator's built-in Indonesian lists stay authoritative.
  */
-import type { IIdentityLocale, IReferralNetwork, ICaseMix, ICalendar, IFormulary, IProtocolSet, IShiftSchedule, IStaffing, IEdDemand, IStayOutcomes } from "./contracts.js";
-import { ICD10_DIAGNOSES, dengueAgeFactor } from "../patient/icd-pool.js";
-import type { CalendarDate, CalendarEvent } from "../engine/calendar.js";
-import type { DrugEntry } from "../engine/drug-catalog.js";
-import type { ClinicalAction } from "../engine/clinical-knowledge.js";
-import type { RosterPattern, ShiftSlot } from "../agent/roster.js";
-import type { Shift, AgentRole } from "../agent/types.js";
+import type {
+  IIdentityLocale, IReferralNetwork, ICaseMix, ICalendar, IFormulary, IProtocolSet, IShiftSchedule, IStaffing, IEdDemand, IStayOutcomes,
+  CalendarDate, CalendarEvent, DrugEntry, ClinicalAction, RosterPattern, ShiftSlot, Shift, AgentRole, Gender, Identity, ReferralFacility,
+} from "@deers-rock/core/contracts";
+import { ICD10_DIAGNOSES, dengueAgeFactor, ageFromBirthDate } from "@deers-rock/core";
 import { indonesiaShiftAt, indonesiaRosteredShift } from "./indonesia-shifts.js";
 import { indonesiaEvents } from "./indonesia-calendar.js";
-import type { Gender, Identity, ReferralFacility } from "../identity/types.js";
-import { generateIdentity, resetNikCounter } from "../identity/generator.js";
-import { ageFromBirthDate } from "../identity/reference-year.js";
-import { REFERRAL_FACILITIES } from "../identity/data.js";
-import { facilityTier, isEligibleSender, distanceKm } from "../referral/geo.js";
+import { generateIdentity, resetNikCounter } from "./indonesia-identity.js";
+import { REFERRAL_FACILITIES } from "./indonesia-identity-data.js";
+import { facilityTier, isEligibleSender, distanceKm } from "./indonesia-geo.js";
 
 export class IndonesiaIdentityLocale implements IIdentityLocale {
   config = { countryCode: "ID", displayName: "Indonesia" };

@@ -3,8 +3,7 @@
  * class multipliers and pharmacy markup that used to be module constants in
  * charge-generator.ts / price-tables.ts, behind IChargePolicy. Values unchanged.
  */
-import type { ChargeCategory, RoomClass } from "../../patient/schema.js";
-import type { IChargePolicy } from "./contracts.js";
+import type { EngineChargeCategory as ChargeCategory, RoomClass, IChargePolicy } from "@deers-rock/core/contracts";
 
 export const CHARGE_RATES: Record<ChargeCategory, number> = {
   lab: 250000, radiology: 500000, pharmacy: 75000, surgery: 5000000,

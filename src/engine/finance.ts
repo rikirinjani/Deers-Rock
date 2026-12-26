@@ -6,7 +6,6 @@ import { appendCharge } from "./charge-generator.js";
 import { getClaimLifecycle, getChargePolicy, getPayerAssigner } from "./billing/registry.js";
 import type { ClaimContext } from "./billing/contracts.js";
 import { isBoundedStateEnabled } from "./config.js";
-import { PRIVATE_TIERS } from "../patient/schema.js";
 import { getPrimaryDiagnosis } from "./diagnosis-utils.js";
 import { getIncidentForEncounter } from "../referral/jr-provenance.js";
 

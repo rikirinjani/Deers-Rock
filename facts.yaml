@@ -25,7 +25,7 @@ checks:
   - id: src-ina-cbg
     description: "INA-CBG mapping file exists"
     type: file-exists
-    path: src/engine/ina-cbg.ts
+    path: packages/adapter-indonesia/src/ina-cbg.ts
 
   - id: src-markov
     description: "Markov engine file exists"
@@ -50,19 +50,19 @@ checks:
   - id: export-inferSeverity
     description: "inferSeverity exported from ina-cbg"
     type: export-exists
-    file: src/engine/ina-cbg.ts
+    file: packages/adapter-indonesia/src/ina-cbg.ts
     symbol: inferSeverity
 
   - id: export-lookupCbgTariff
     description: "lookupCbgTariff exported from ina-cbg"
     type: export-exists
-    file: src/engine/ina-cbg.ts
+    file: packages/adapter-indonesia/src/ina-cbg.ts
     symbol: lookupCbgTariff
 
   - id: export-INA_CBG
     description: "INA_CBG exported from ina-cbg"
     type: export-exists
-    file: src/engine/ina-cbg.ts
+    file: packages/adapter-indonesia/src/ina-cbg.ts
     symbol: INA_CBG
 
   - id: export-assignPayer

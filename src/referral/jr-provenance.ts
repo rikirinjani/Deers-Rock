@@ -8,7 +8,7 @@
  * Trigger (owner decision 2026-10-31, replacing M9.3-BLOCKER-DECISIONS §5's
  * six-code set with T20 burns / T63 toxins): an encounter is a JR incident
  * exactly when finance assigned it the Jasa Raharja payer, i.e. a traffic
- * accident (billing/indonesia-payer.ts injuryMechanism). Incident and claim use one rule.
+ * accident (injuryMechanism in packages/adapter-indonesia). Incident and claim use one rule.
  */
 import type { HospitalState } from "../engine/state-store.js";
 import type { Clock } from "../engine/clock.js";

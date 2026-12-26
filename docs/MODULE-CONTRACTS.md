@@ -6,7 +6,7 @@
 ## 1. `ina-cbg.ts` — INA-CBG Tariff Engine
 
 **Owner:** Platform OC
-**File:** `src/engine/ina-cbg.ts`
+**File:** `packages/adapter-indonesia/src/ina-cbg.ts` (the engine reads it through `activeCaseTariff()` in `packages/core`, claims read it inside the pack)
 
 ### Exported Symbols
 
@@ -83,7 +83,7 @@
 - `event-queue.ts` (EventQueue)
 - `patient/schema.ts` (InsuranceClaim, Payment, etc.)
 - `charge-generator.ts` (generateCharge)
-- `ina-cbg.ts` (lookupCbgTariff, inferSeverity)
+- `billing/registry.ts` (active claim lifecycle, charge policy, payer assigner; the Indonesian claims use `ina-cbg.ts` in the pack)
 
 ---
 
@@ -265,7 +265,7 @@
 
 ### Invariants
 
-- `CHARGE_RATES` and `ROOM_CLASS_MULTIPLIER` live in `src/engine/billing/indonesia-charges.ts`, behind `IChargePolicy`. `CHARGE_RATES` are in IDR. Categories: lab (250K), radiology (500K), pharmacy (75K), surgery (5M), room (350K), consult (150K), emergency (400K), respiratory (200K), supply (50K), administration (150K).
+- `CHARGE_RATES` and `ROOM_CLASS_MULTIPLIER` live in `packages/adapter-indonesia/src/indonesia-charges.ts`, behind `IChargePolicy`. `CHARGE_RATES` are in IDR. Categories: lab (250K), radiology (500K), pharmacy (75K), surgery (5M), room (350K), consult (150K), emergency (400K), respiratory (200K), supply (50K), administration (150K).
 - `ROOM_CLASS_MULTIPLIER`: vvip=4×, vip=3×, kelas-1=2×, kelas-2=1.5×, kelas-3=1×, icu=3.5×, hcu=2×, nicu=3.5×, picu=3.5×.
 - `generateCharge` uses a global counter `chargeCounter` (starts at 0, never reset). Charge IDs are `CHG-{counter}-{patientId}`.
 - If `amount` is provided, it overrides `CHARGE_RATES[category]`.
@@ -460,7 +460,7 @@
 - `clock.ts` (Clock)
 - `event-queue.ts` (EventQueue)
 - `identity/types.ts` (ReferralLetter, ReferralFacility)
-- `identity/data.ts` (REFERRAL_FACILITIES)
+- `locale/registry.ts` (active referral network; the Indonesian facilities are `REFERRAL_FACILITIES` in `packages/adapter-indonesia/src/indonesia-identity-data.ts`)
 
 ---
 

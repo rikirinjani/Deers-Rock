@@ -4,10 +4,8 @@
  * discipline unchanged (at most one PAYER_MIX draw; injury mechanism from a
  * dedicated per-patient sub-stream).
  */
-import { subStreamRng, streamId } from "../clock.js";
-import { getPrimaryDiagnosis } from "../diagnosis-utils.js";
-import type { PayerType } from "../../patient/schema.js";
-import type { IPayerAssigner, PayerPatientFacts } from "./contracts.js";
+import { subStreamRng, streamId, getPrimaryDiagnosis } from "@deers-rock/core";
+import type { PayerType, IPayerAssigner, PayerPatientFacts } from "@deers-rock/core/contracts";
 
 /**
  * Jasa Raharja eligibility: traffic accidents only (owner decision 2026-10-31).

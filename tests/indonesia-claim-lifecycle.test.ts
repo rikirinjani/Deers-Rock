@@ -4,7 +4,7 @@
  * Epic IX rules.
  */
 import { describe, it, expect } from "vitest";
-import { IndonesiaClaimLifecycle } from "../src/engine/billing/indonesia-claims.js";
+import { IndonesiaClaimLifecycle } from "@deers-rock/adapter-indonesia";
 import type { ClaimContext } from "../src/engine/billing/contracts.js";
 
 const L = new IndonesiaClaimLifecycle();

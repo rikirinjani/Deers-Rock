@@ -2,7 +2,7 @@
 import { describe, it, expect, afterEach } from "vitest";
 import { generateAgentPool, resetAgentCounter } from "../src/agent/generator.js";
 import { useUSLocale, resetLocale, USStaffing, US_STAFF_PER_BED, US_STAFFED_BEDS_2024, US_HOSPITAL_EMPLOYMENT_2025 } from "@deers-rock/adapter-us";
-import { IndonesiaStaffing } from "../src/locale/indonesia.js";
+import { IndonesiaStaffing } from "@deers-rock/adapter-indonesia";
 import type { AgentRole } from "../src/agent/types.js";
 
 const lcg = (seed: number) => { let s = seed >>> 0; return () => ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296); };

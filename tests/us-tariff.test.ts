@@ -12,11 +12,11 @@ import {
   resetBillingAdapter,
 } from "@deers-rock/adapter-us";
 import { getPriceBook, usePriceBook, getChargePolicy } from "../src/engine/billing/registry.js";
-import { INA_CBG } from "../src/engine/ina-cbg.js";
+import { INA_CBG } from "@deers-rock/adapter-indonesia";
 import { ICD9_PROCEDURES } from "../src/engine/procedure-codes.js";
 import { DRUG_CATALOG } from "../src/engine/drug-catalog.js";
 import { ambulanceFee, labPrice, radiologyPrice, drugPrice, edFee, respiratoryActivationFee } from "../src/engine/price-tables.js";
-import { DRUG_PRICES } from "../src/engine/billing/indonesia-prices.js";
+import { DRUG_PRICES } from "@deers-rock/adapter-indonesia";
 import type { ClaimContext } from "../src/engine/billing/contracts.js";
 import { createWorld, runWorld } from "../src/engine/world.js";
 

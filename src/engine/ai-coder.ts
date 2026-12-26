@@ -17,10 +17,8 @@ import type { CoderProfile } from "@deers-rock/core";
 import type { Clock } from "./clock.js";
 import type { MedicalChart } from "../patient/schema.js";
 import { C } from "./world-counters.js";
-import {
-  lookupCbgTariff, getFullCbgTariff, inferSeverity,
-  CC_LIST, listCbgGroups, type CbgEntry, type SeverityLevel,
-} from "./ina-cbg.js";
+import type { SeverityLevel } from "./billing/contracts.js";
+import { activeCaseTariff } from "./billing/registry.js";
 
 // ── Coder definitions with learning state ────────────────────────────────
 export type { CoderProfile } from "@deers-rock/core";
@@ -55,9 +53,9 @@ export interface IcdValidationResult {
 
 /** Validate an ICD-10 code against the INA-CBG formulary */
 export function validateIcdCode(icdCode: string): IcdValidationResult {
-  const entry = lookupCbgTariff(icdCode, "I");
+  const entry = activeCaseTariff().lookup(icdCode, "I");
   if (entry) {
-    const { level } = inferSeverity([icdCode]);
+    const { level } = activeCaseTariff().inferSeverity([icdCode]);
     return {
       code: icdCode,
       valid: true,
@@ -84,7 +82,7 @@ function suggestCode(unknown: string): string | undefined {
   // Fuzzy match: try removing trailing chars
   for (let len = unknown.length - 1; len >= 3; len--) {
     const candidate = unknown.substring(0, len);
-    if (lookupCbgTariff(candidate, "I")) return candidate;
+    if (activeCaseTariff().lookup(candidate, "I")) return candidate;
   }
   return undefined;
 }
@@ -111,15 +109,15 @@ export function assignDrg(
 ): DrgAssignment | null {
   if (!primaryCode) return null;
   const allCodes = [primaryCode, ...secondaryCodes.filter(c => c !== primaryCode)];
-  const { sep, level } = inferSeverity(allCodes);
-  const entry = lookupCbgTariff(primaryCode, level);
+  const { sep, level } = activeCaseTariff().inferSeverity(allCodes);
+  const entry = activeCaseTariff().lookup(primaryCode, level);
   if (!entry) return null;
 
   // Boost severity if surgical procedure matches diagnosis
   const prog = procedureCodes.length > 0 ? 1 : 0;
   const boostedSep = Math.min(4, sep + (prog > 0 && sep < 3 ? 1 : 0));
   const boostedLevel: SeverityLevel = boostedSep >= 3 ? "III" : boostedSep >= 2 ? "II" : "I";
-  const finalEntry = lookupCbgTariff(primaryCode, boostedLevel) ?? entry;
+  const finalEntry = activeCaseTariff().lookup(primaryCode, boostedLevel) ?? entry;
 
   return {
     cbgGroup: finalEntry.cbgGroup,

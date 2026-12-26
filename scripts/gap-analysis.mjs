@@ -13,7 +13,7 @@ console.log('\n--- Chapter R missing protocols ---');
 for (const c of chR) { if (!clinSrc.includes('code: "' + c + '"')) console.log('  MISSING:', c); }
 
 // Count total INA-CBG entries
-const cbgSrc = fs.readFileSync('./src/engine/ina-cbg.ts', 'utf8');
+const cbgSrc = fs.readFileSync('./packages/adapter-indonesia/src/ina-cbg.ts', 'utf8');
 const cbgCount = (cbgSrc.match(/\{ icdCode:/g) || []).length;
 console.log('\nINA-CBG entries:', cbgCount);
 

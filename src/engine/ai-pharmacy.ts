@@ -126,7 +126,7 @@ function processPharmacyOrders(state: HospitalState, clock: Clock, mode: "inpati
       }
       if (chargesMut === null) chargesMut = new Map(stateMut.charges ?? new Map<string, Charge>());
       // ADR-015 D1: billed price = acquisition cost × PHARMACY_MARKUP (1.25),
-      // computed at module load in billing/indonesia-prices.ts; flat fallback when the
+      // computed at module load in packages/adapter-indonesia; flat fallback when the
       // drug code misses the catalog. amount = unitPrice × 1 (canonical).
       const unitPrice = drugPrice(drugCode);
       appendCharge(chargesMut, clock, order.encounterId, order.patientId, "pharmacy",

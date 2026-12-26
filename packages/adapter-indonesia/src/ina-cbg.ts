@@ -19,19 +19,8 @@
  * Reference: Permenkes No. 28/2020, PMK 3/2023 tentang INA-CBG
  */
 
-export type SeverityLevel = "I" | "II" | "III";
-
-export interface CbgEntry {
-  icdCode: string;
-  cbgGroup: string;
-  /** SEP-0 base tariff in IDR */
-  tariffIdr: number;
-  description: string;
-  /** Explicit severity override (rare — most entries are SEP-0) */
-  severity?: SeverityLevel;
-  /** Default SEP level for this code when no secondaries (0–4) */
-  defaultSep?: number;
-}
+import type { CbgEntry, SeverityLevel } from "@deers-rock/core/contracts";
+export type { CbgEntry, SeverityLevel };
 
 /**
  * CC/MCC classification for each ICD-10 code.

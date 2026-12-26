@@ -5,7 +5,7 @@ import { scenarioReport, reportFromRecord, runRecord, UNSOURCED_INPUTS } from ".
 import { closedBedIds } from "../src/engine/scenario-routing.js";
 import { createWorld, runWorld } from "../src/engine/world.js";
 import { compareLayouts, range, type ScenarioSpec } from "../src/experiment/scenario-compare.js";
-import { INA_CBG } from "../src/engine/ina-cbg.js";
+import { INA_CBG } from "@deers-rock/adapter-indonesia";
 import { DEFAULT_ROUTING } from "../src/engine/scenario-routing.js";
 
 const MIN = 1440;

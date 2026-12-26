@@ -2,4 +2,5 @@
 export type {
   IAdapterConfig, ClaimStatus, DenialCategory, DenialCode, ChargeCategory, IChargePolicy, IPriceBook,
   PayerPatientFacts, IPayerAssigner, ChartDiagnosis, ClaimContext, ClaimDraft, VerificationOutcome, IClaimLifecycle,
+  SeverityLevel, CbgEntry, ICaseTariff,
 } from "@deers-rock/core/contracts";

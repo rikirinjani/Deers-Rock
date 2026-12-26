@@ -5,7 +5,7 @@
  * before createWorld and reset afterwards, never mid-run.
  */
 import type {
-  IClaimLifecycle, IChargePolicy, IPayerAssigner, IPriceBook,
+  IClaimLifecycle, IChargePolicy, IPayerAssigner, IPriceBook, ICaseTariff,
 } from "../contracts/index.js";
 import { createSlot } from "./slot.js";
 
@@ -28,6 +28,11 @@ const priceBook = createSlot<IPriceBook>("price book");
 export function getPriceBook(): IPriceBook { return priceBook.get(); }
 export function usePriceBook(value: IPriceBook): void { priceBook.use(value); }
 export function resetPriceBook(): void { priceBook.reset(); }
+
+/** Not a country slot (see ICaseTariff): registered once by the app, no use/reset pair, unchanged by a country switch. */
+const caseTariff = createSlot<ICaseTariff>("case tariff");
+export function activeCaseTariff(): ICaseTariff { return caseTariff.get(); }
+export function registerCaseTariff(value: ICaseTariff): void { caseTariff.setDefault(value); }
 
 export interface BillingDefaults {
   claimLifecycle: IClaimLifecycle;

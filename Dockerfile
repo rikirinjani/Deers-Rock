@@ -13,6 +13,7 @@ WORKDIR /app
 # workspace package only if its package.json is there, so that comes first.
 COPY package.json package-lock.json ./
 COPY packages/core/package.json ./packages/core/
+COPY packages/adapter-indonesia/package.json ./packages/adapter-indonesia/
 COPY packages/adapter-us/package.json ./packages/adapter-us/
 RUN npm ci
 
@@ -20,6 +21,8 @@ RUN npm ci
 COPY tsconfig.json ./
 COPY packages/core/tsconfig.json ./packages/core/
 COPY packages/core/src ./packages/core/src
+COPY packages/adapter-indonesia/tsconfig.json ./packages/adapter-indonesia/
+COPY packages/adapter-indonesia/src ./packages/adapter-indonesia/src
 COPY packages/adapter-us/tsconfig.json ./packages/adapter-us/
 COPY packages/adapter-us/src ./packages/adapter-us/src
 COPY src ./src
@@ -40,6 +43,7 @@ WORKDIR /app
 # npm makes one only if that package.json is there).
 COPY package.json package-lock.json ./
 COPY packages/core/package.json ./packages/core/
+COPY packages/adapter-indonesia/package.json ./packages/adapter-indonesia/
 COPY packages/adapter-us/package.json ./packages/adapter-us/
 RUN npm ci --omit=dev && npm cache clean --force
 
@@ -47,6 +51,7 @@ RUN npm ci --omit=dev && npm cache clean --force
 # resolved relative to dist/ at runtime).
 COPY --from=build /app/dist ./dist
 COPY --from=build /app/packages/core/dist ./packages/core/dist
+COPY --from=build /app/packages/adapter-indonesia/dist ./packages/adapter-indonesia/dist
 COPY --from=build /app/packages/adapter-us/dist ./packages/adapter-us/dist
 COPY public ./public
 COPY LICENSE ./LICENSE

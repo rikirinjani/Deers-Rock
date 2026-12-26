@@ -7,8 +7,8 @@ import { EventQueue } from "../src/engine/event-queue.js";
 import { createState } from "../src/engine/state-store.js";
 import { generatePatientPool } from "../src/patient/generator.js";
 import { referralHandler, initReferralState } from "../src/referral/system.js";
-import { facilityTier, catchmentBand, distanceKm, isEligibleSender } from "../src/referral/geo.js";
-import { REFERRAL_FACILITIES } from "../src/identity/data.js";
+import { facilityTier, catchmentBand, distanceKm, isEligibleSender } from "@deers-rock/adapter-indonesia";
+import { REFERRAL_FACILITIES } from "@deers-rock/adapter-indonesia";
 import type { HospitalState } from "../src/engine/state-store.js";
 
 const MS_PER_TICK = 60_000;

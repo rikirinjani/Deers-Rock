@@ -192,3 +192,29 @@ export interface IClaimLifecycle {
   /** The country's full denial taxonomy, for reports and validation. */
   denialTaxonomy(): DenialCode[];
 }
+
+export type SeverityLevel = "I" | "II" | "III";
+
+export interface CbgEntry {
+  icdCode: string;
+  cbgGroup: string;
+  /** SEP-0 base tariff in IDR */
+  tariffIdr: number;
+  description: string;
+  /** Explicit severity override (rare — most entries are SEP-0) */
+  severity?: SeverityLevel;
+  /** Default SEP level for this code when no secondaries (0–4) */
+  defaultSep?: number;
+}
+
+/**
+ * Package tariff per diagnosis, used by the AI coder (every world) and the layout money model. Not a country slot:
+ * the app registers the Indonesian INA-CBG table once and no country pack replaces it, so US worlds use it too.
+ */
+export interface ICaseTariff {
+  config: IAdapterConfig;
+  /** Severity from the diagnosis list, primary first. */
+  inferSeverity(diagnosisCodes: string[]): { sep: number; level: SeverityLevel };
+  /** Tariff entry at a severity level; undefined when the diagnosis has none. */
+  lookup(icdCode: string, severity: SeverityLevel): CbgEntry | undefined;
+}

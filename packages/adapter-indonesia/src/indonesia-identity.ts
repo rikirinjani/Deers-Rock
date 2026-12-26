@@ -1,7 +1,6 @@
-import type { Identity, NIK, Address, Gender, Religion, MaritalStatus } from "./types.js";
-import { PROVINCES, STREET_NAMES, getRandomPostalCode } from "./data.js";
-import { SIM_REFERENCE_YEAR } from "./reference-year.js";
-import { C } from "../engine/world-counters.js";
+import type { Identity, NIK, Address, Gender, Religion, MaritalStatus } from "@deers-rock/core/contracts";
+import { PROVINCES, STREET_NAMES, getRandomPostalCode } from "./indonesia-identity-data.js";
+import { SIM_REFERENCE_YEAR, C } from "@deers-rock/core";
 
 export function resetNikCounter(): void { C().nik = 0; }
 
