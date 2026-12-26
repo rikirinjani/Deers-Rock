@@ -27,6 +27,7 @@ export * from "./us-adapter.js";
 export * from "./us-payer.js";
 export * from "./us-claims.js";
 export * from "./us-drg.js";
+export * from "./us-case-tariff.js";
 export * from "./us-prices.js";
 
 // Reference data (HCUP, NADAC, measured risk tiers, category hold-out)

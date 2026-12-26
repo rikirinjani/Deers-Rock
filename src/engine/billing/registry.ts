@@ -4,7 +4,7 @@
  * The state lives once, in packages/core (M10.6); this file registers the
  * defaults from packages/adapter-indonesia at load, so engine code imports the registry from here.
  */
-import { registerBillingDefaults, registerCaseTariff } from "@deers-rock/core";
+import { registerBillingDefaults } from "@deers-rock/core";
 import { IndonesiaClaimLifecycle, IndonesiaChargePolicy, IndonesiaPayerAssigner, IndonesiaPriceBook, IndonesiaCaseTariff } from "@deers-rock/adapter-indonesia";
 
 registerBillingDefaults({
@@ -12,13 +12,13 @@ registerBillingDefaults({
   chargePolicy: new IndonesiaChargePolicy(),
   payerAssigner: new IndonesiaPayerAssigner(),
   priceBook: new IndonesiaPriceBook(),
+  caseTariff: new IndonesiaCaseTariff(),
 });
-registerCaseTariff(new IndonesiaCaseTariff());
 
 export {
   getClaimLifecycle, useClaimLifecycle, resetClaimLifecycle,
   getChargePolicy, useChargePolicy, resetChargePolicy,
   getPayerAssigner, usePayerAssigner, resetPayerAssigner,
   getPriceBook, usePriceBook, resetPriceBook,
-  activeCaseTariff,
+  getCaseTariff, useCaseTariff, resetCaseTariff,
 } from "@deers-rock/core";

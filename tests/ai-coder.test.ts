@@ -12,6 +12,12 @@ import {
 } from "../src/engine/ai-coder.js";
 import type { MedicalChart } from "../src/patient/schema.js";
 
+/** An inpatient chart with these codes and no procedures. */
+const facts = (primary: string, secondary: string[] = []) => ({
+  inpatient: true, encounterDxCode: null, chartProcedureCount: 0, chartProcedureNames: [],
+  chartDiagnoses: [{ code: primary, type: "primary" }, ...secondary.map(code => ({ code, type: "secondary" }))],
+});
+
 describe("ADR-018: AI Medical Coder", () => {
   describe("ICD-10 Validation", () => {
     it("validates known ICD codes from INA-CBG formulary", () => {
@@ -43,7 +49,7 @@ describe("ADR-018: AI Medical Coder", () => {
 
   describe("DRG/CBG Assignment", () => {
     it("assigns CBG for hypertension with no complications", () => {
-      const drg = assignDrg("I10", [], []);
+      const drg = assignDrg(facts("I10"));
       expect(drg).not.toBeNull();
       // I10 (hypertension) maps to CBG group B02 in INA-CBG
       expect(drg!.cbgGroup).toMatch(/^B/);
@@ -53,14 +59,14 @@ describe("ADR-018: AI Medical Coder", () => {
 
     it("elevates severity with major comorbidity", () => {
       // I50 (heart failure, major CC) as secondary should boost SEP
-      const drg = assignDrg("I10", ["I50"], []);
+      const drg = assignDrg(facts("I10", ["I50"]));
       expect(drg).not.toBeNull();
       // With I50 as secondary (major CC), SEP should be elevated
       expect(drg!.sep).toBeGreaterThanOrEqual(1);
     });
 
     it("returns null for unknown primary code", () => {
-      const drg = assignDrg("XXXXX", [], []);
+      const drg = assignDrg(facts("XXXXX"));
       expect(drg).toBeNull();
     });
   });

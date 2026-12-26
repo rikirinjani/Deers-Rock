@@ -1,4 +1,4 @@
-/** Epic X M10.6: configureCountry switches all 14 country slots (10 locale, 4 billing) together. */
+/** Epic X M10.6: configureCountry switches all 15 country slots (10 locale, 5 billing) together. */
 import { describe, it, expect, afterEach } from "vitest";
 import { configureCountry, type Country } from "../src/locale/configure-country.js";
 import * as locale from "../src/locale/registry.js";
@@ -13,7 +13,7 @@ afterEach(() => { configureCountry("ID"); });
 
 describe("configureCountry", () => {
   it("US selects the US class in every slot, ID restores the original objects", () => {
-    expect(getters).toHaveLength(14);
+    expect(getters).toHaveLength(15);
     const defaults = slots();
     expect(classNames().filter(n => !n.startsWith("Indonesia"))).toEqual([]);
 

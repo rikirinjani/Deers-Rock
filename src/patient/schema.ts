@@ -1,5 +1,5 @@
 import type { Identity } from "../identity/types.js";
-import type { PayerType, Gender, RoomClass, EngineChargeCategory as ChargeCategory } from "@deers-rock/core/contracts";
+import type { PayerType, Gender, RoomClass, EngineChargeCategory as ChargeCategory, CaseAssignment } from "@deers-rock/core/contracts";
 export type { PayerType, Gender, RoomClass, EngineChargeCategory as ChargeCategory } from "@deers-rock/core/contracts";
 
 export interface Patient {
@@ -294,7 +294,7 @@ export interface MedicalChart {
   procedures: { code: string; name: string; date: number }[];
   coder: string | null;
   /** ADR-018: Assigned DRG/CBG info */
-  _drg?: { cbgGroup: string; severity: string; sep: number; tariffIdr: number; description: string };
+  _drg?: CaseAssignment;
   /** ADR-018: Completeness score 0–100 */
   _completeness?: number;
   /** ADR-018: ICD validation results */

@@ -4,6 +4,8 @@
 **Date:** 2026-10-08  
 **Epics:** II (M2.5), IX (M9.1)  
 
+**Note 2026-12-26:** the tariff is now a country slot (ADR-027). This ADR describes the Indonesian rules, which moved unchanged into `packages/adapter-indonesia`; US worlds group by MS-DRG.
+
 ## Context
 
 The medical records system (`src/engine/medical-records.ts`) had basic coder assignment but no:

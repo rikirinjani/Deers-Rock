@@ -218,7 +218,7 @@ export interface IIdentityGenerator {
 
 **Registries (moved 2026-12-26, together with step 3).** Core holds the state without a default, so it depends on no pack. `src/locale/registry.ts` and `src/engine/billing/registry.ts` register the Indonesian pack as the default at start-up, and `configureCountry` selects locale and billing together.
 
-**Solved in step 3:** the country packs used engine code at runtime. The random numbers, drug catalogue, diagnosis pool and world counters moved to core; the identity generator and its data moved into the Indonesian pack. INA-CBG tariffs that the engine needs outside billing are passed in through core.
+**Solved in step 3:** the country packs used engine code at runtime. The random numbers, drug catalogue, diagnosis pool and world counters moved to core; the identity generator and its data moved into the Indonesian pack. Case tariffs that the engine needs outside billing (AI coder, layout money model) are a country slot in core since 2026-12-26: INA-CBG in the Indonesian pack, MS-DRG in the US pack, no INA-CBG in US worlds. A chart carries the fields of its own system: `cbgGroup`, `sep` and `tariffIdr` hold INA-CBG and rupiah only; other systems fill `system`, `group`, `amount` and `currency`. The layout money model is INA-CBG only and refuses to run in US worlds.
 
 **Older `AdapterRegistry` and interfaces in core:** the interfaces (`interfaces.ts` and those in `system.ts`) were removed in step 3, when the real packs replaced the skeletons. The procedure-code provider is kept. The `AdapterRegistry` class in `system.ts` is still there, because the procedure-code test and `adapter-khanza` use it. New code does not use it.
 

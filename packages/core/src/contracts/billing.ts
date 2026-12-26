@@ -100,6 +100,10 @@ export interface IPayerAssigner {
   config: IAdapterConfig;
   /** The payer mix table this adapter rolls against, as [payer, share] pairs. */
   payerMix(): [PayerType, number][];
+  /** Payer of an encounter that has none recorded. */
+  readonly fallbackPayer: PayerType;
+  /** Payer of traffic accidents, whose claims are filed under an accident incident; absent where there is no such scheme. */
+  readonly trafficAccidentPayer?: PayerType;
   assign(patient: PayerPatientFacts, rngDraw?: () => number, worldSeed?: number): PayerType;
 }
 
@@ -209,14 +213,49 @@ export interface CbgEntry {
   defaultSep?: number;
 }
 
+/** What the coder knows about one case; the same facts a claim is built from. */
+export type CaseFacts = Pick<ClaimContext, "inpatient" | "encounterDxCode" | "chartDiagnoses" | "chartProcedureCount" | "chartProcedureNames">;
+
+/** Tariff facts of one diagnosis on its own. INA-CBG fills them; a system that groups whole stays leaves them out. */
+export interface DiagnosisTariff {
+  severity?: SeverityLevel;
+  cbgGroup?: string;
+  tariffIdr?: number;
+}
+
 /**
- * Package tariff per diagnosis, used by the AI coder (every world) and the layout money model. Not a country slot:
- * the app registers the Indonesian INA-CBG table once and no country pack replaces it, so US worlds use it too.
+ * The payment group the coder puts on a chart. INA-CBG fills cbgGroup, sep and tariffIdr (rupiah). Any other system
+ * names itself in `system` and fills group, amount and currency; it never uses the INA-CBG fields.
+ */
+export interface CaseAssignment {
+  severity: string;
+  description: string;
+  cbgGroup?: string;
+  sep?: number;
+  tariffIdr?: number;
+  system?: string;
+  group?: string;
+  /** Relative weight, where the system has one. */
+  weight?: number;
+  /** Standard payment for the group in major units of `currency`; what a payer really pays is on the claim. */
+  amount?: number;
+  currency?: string;
+}
+
+/**
+ * Case grouping for the AI coder, and the package price of the layout money model. A country slot like the other
+ * billing parts: INA-CBG in Indonesia, MS-DRG in the US. No rng.
  */
 export interface ICaseTariff {
   config: IAdapterConfig;
-  /** Severity from the diagnosis list, primary first. */
-  inferSeverity(diagnosisCodes: string[]): { sep: number; level: SeverityLevel };
-  /** Tariff entry at a severity level; undefined when the diagnosis has none. */
-  lookup(icdCode: string, severity: SeverityLevel): CbgEntry | undefined;
+  /** Whether a chart counts as coded when its case has no payment group. */
+  readonly codableWithoutGroup: boolean;
+  /** Note on a well-formed diagnosis the tariff does not cover. */
+  readonly noTariffNote: string;
+  /** Facts of a diagnosis the tariff covers; undefined when it does not. */
+  diagnosis(icdCode: string): DiagnosisTariff | undefined;
+  /** Payment group of the case; undefined when it has none. */
+  group(facts: CaseFacts): CaseAssignment | undefined;
+  /** All-inclusive package price in rupiah for the layout money model; absent where the country has no such package. */
+  packageAmountIdr?(primaryCode: string, diagnosisCodes: string[]): number | undefined;
 }

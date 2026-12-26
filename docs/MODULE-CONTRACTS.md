@@ -6,7 +6,7 @@
 ## 1. `ina-cbg.ts` — INA-CBG Tariff Engine
 
 **Owner:** Platform OC
-**File:** `packages/adapter-indonesia/src/ina-cbg.ts` (the engine reads it through `activeCaseTariff()` in `packages/core`, claims read it inside the pack)
+**File:** `packages/adapter-indonesia/src/ina-cbg.ts` (the engine reads it through `getCaseTariff()` in `packages/core`, in Indonesian worlds only, claims read it inside the pack)
 
 ### Exported Symbols
 
