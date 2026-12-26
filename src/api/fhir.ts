@@ -1,8 +1,10 @@
 import type { World } from "../engine/world.js";
 import type { Patient, Encounter, InsuranceClaim, MedicalChart } from "../patient/schema.js";
 import type { HospitalState } from "../engine/state-store.js";
-import { deriveOutcome, morgueEncounterIds, OUTCOME_DISPLAY, OUTCOME_CODE_SYSTEM } from "../engine/encounter-insights.js";
+import { deriveOutcome, morgueEncounterIds, outcomeDisplay, outcomeCodeSystem } from "../engine/encounter-insights.js";
 import { chartId } from "../engine/medical-records.js";
+import { getIdentityLocale } from "../locale/registry.js";
+import { getChargePolicy } from "../engine/billing/registry.js";
 
 type FhirResource = Record<string, unknown>;
 
@@ -14,15 +16,16 @@ function fhirDateTime(ms: number): string {
 function patientToFhir(patient: Patient): FhirResource {
   const nameParts = patient.name.split(" ");
   const id = (patient as Patient & { identity?: any }).identity;
+  const { host, nationalId } = getIdentityLocale().recordSystems;
   return {
     resourceType: "Patient",
     id: patient.id,
     identifier: id?.locale === "US" ? [
-      { system: "http://rs-deers-rock.go.id/mrn", value: id.mrn ?? patient.id },
+      { system: `http://${host}/mrn`, value: id.mrn ?? patient.id },
     ] : id ? [
-      { system: "http://www.dinkes.go.id/nik", value: id.nik.value },
-      { system: "http://rs-deers-rock.go.id/mrn", value: patient.id },
-    ] : [{ system: "http://rs-deers-rock.go.id/mrn", value: patient.id }],
+      ...(nationalId ? [{ system: nationalId, value: id.nik.value }] : []),
+      { system: `http://${host}/mrn`, value: patient.id },
+    ] : [{ system: `http://${host}/mrn`, value: patient.id }],
     name: [{ use: "official", given: [nameParts[0]], family: nameParts.slice(1).join(" ") }],
     telecom: id ? [{ system: "phone", value: patient.phone }] : [],
     gender: patient.gender as "male" | "female",
@@ -34,8 +37,8 @@ function patientToFhir(patient: Patient): FhirResource {
     }] : undefined,
     maritalStatus: id ? { text: id.maritalStatus } : undefined,
     extension: [
-      { url: "https://rs-deers-rock.go.id/Extension/blood-type", valueString: `${patient.bloodType}${(patient as Patient & { rhesus?: string }).rhesus ?? "+"}` },
-      { url: "https://rs-deers-rock.go.id/Extension/religion", valueString: id?.religion },
+      { url: `https://${host}/Extension/blood-type`, valueString: `${patient.bloodType}${(patient as Patient & { rhesus?: string }).rhesus ?? "+"}` },
+      { url: `https://${host}/Extension/religion`, valueString: id?.religion },
     ].filter((e: any) => e.valueString),
   };
 }
@@ -75,6 +78,8 @@ function chartToCondition(chart: MedicalChart, patientId: string): FhirResource 
 function claimToFhir(claim: InsuranceClaim, chart?: MedicalChart): FhirResource | null {
   if (!claim.submittedAt) return null;
   const primaryDx = chart?.diagnoses.find(d => d.type === "primary");
+  const { host, claimReference } = getIdentityLocale().recordSystems;
+  const currency = getChargePolicy().config.currency;
   return {
     resourceType: "Claim",
     id: claim.id,
@@ -98,10 +103,10 @@ function claimToFhir(claim: InsuranceClaim, chart?: MedicalChart): FhirResource 
       productOrService: { coding: [{ system: "http://hl7.org/fhir/sid/icd-10", code: primaryDx?.code || "Z00", display: primaryDx?.name || "Encounter" }] },
       servicedDate: claim.submittedAt ? new Date(claim.submittedAt).toISOString().split("T")[0] : undefined,
       locationCodeableConcept: { coding: [{ system: "http://terminology.hl7.org/CodeSystem/ex-serviceplace", code: "21", display: "Inpatient Facility" }] },
-      revenue: claim.sepNumber ? { coding: [{ system: "http://rs-deers-rock.go.id/cbg", code: claim.sepNumber, display: claim.sepNumber }] } : undefined,
-      charge: { value: { value: claim.totalCharges, currency: "IDR" }, currency: "IDR" },
+      revenue: claim.sepNumber ? { coding: [{ system: `http://${host}/${claimReference}`, code: claim.sepNumber, display: claim.sepNumber }] } : undefined,
+      charge: { value: { value: claim.totalCharges, currency }, currency },
     }],
-    total: { value: claim.totalCharges, currency: "IDR" },
+    total: { value: claim.totalCharges, currency },
   };
 }
 
@@ -131,17 +136,17 @@ function encounterToFhir(enc: Encounter, state?: HospitalState, morgueIds?: Set<
     reasonCode: enc.primaryDiagnosis ? [{ coding: [{ system: "http://hl7.org/fhir/sid/icd-10", code: enc.primaryDiagnosis, display: enc.primaryDiagnosis }] }] : undefined,
     hospitalization: outcome ? {
       dischargeDisposition: {
-        coding: [{ system: OUTCOME_CODE_SYSTEM, code: outcome, display: OUTCOME_DISPLAY[outcome] }],
+        coding: [{ system: outcomeCodeSystem(), code: outcome, display: outcomeDisplay(outcome) }],
       },
     } : undefined,
   };
 }
 
 // ─── Conformance ────────────────────────────────────────────────────
-const CONFORMANCE: FhirResource = {
+const conformanceStatement = (host: string): FhirResource => ({
   resourceType: "CapabilityStatement",
   id: "deers-rock",
-  url: "http://rs-deers-rock.go.id/fhir/CapabilityStatement/deers-rock",
+  url: `http://${host}/fhir/CapabilityStatement/deers-rock`,
   version: "0.5.0",
   name: "DeersRockFHIR",
   status: "active",
@@ -162,7 +167,7 @@ const CONFORMANCE: FhirResource = {
         searchParam: [
           { name: "name", definition: "http://hl7.org/fhir/search-specification#search-param.patient.name", type: "string" },
           { name: "identifier", definition: "http://hl7.org/fhir/search-specification#search-param.patient.identifier", type: "token" },
-          { name: "blood-type", definition: "http://rs-deers-rock.go.id/search#blood-type", type: "token" },
+          { name: "blood-type", definition: `http://${host}/search#blood-type`, type: "token" },
         ],
         interaction: [{ code: "read" }, { code: "search-system" }],
       },
@@ -212,10 +217,10 @@ const CONFORMANCE: FhirResource = {
       },
     ],
     operation: [
-      { name: "$export", definition: "http://rs-deers-rock.go.id/fhir/OperationDefinition/HospitalExport" },
+      { name: "$export", definition: `http://${host}/fhir/OperationDefinition/HospitalExport` },
     ],
   }],
-};
+});
 
 // ─── Public API ─────────────────────────────────────────────────────
 export interface FhirApi {
@@ -285,7 +290,7 @@ export function createFhirEndpoints(world: () => World): FhirApi {
     },
 
     conformance(): FhirResource {
-      return CONFORMANCE;
+      return conformanceStatement(getIdentityLocale().recordSystems.host);
     },
   };
 }

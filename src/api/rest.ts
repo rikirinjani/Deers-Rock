@@ -42,6 +42,8 @@ import { getActionRankingDistribution } from "../engine/agent-learning.js";
 import { getUpcomingAppointments } from "../engine/appointment-scheduling.js";
 import { getAllCoderProfiles } from "../engine/ai-coder.js";
 import type { SimControl, SimEvent } from "../engine/sim-control.js";
+import { getIdentityLocale } from "../locale/registry.js";
+import { getChargePolicy } from "../engine/billing/registry.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const publicDir = path.resolve(__dirname, "..", "..", "public");
@@ -58,7 +60,17 @@ function json(res: http.ServerResponse, data: unknown) {
   res.setHeader("Content-Type", "application/json");
   if (corsApplied.has(res)) { const echoed = corsApplied.get(res); if (echoed) res.setHeader("Access-Control-Allow-Origin", echoed); }
   else res.setHeader("Access-Control-Allow-Origin", "*");
-  res.end(JSON.stringify(data));
+  res.end(JSON.stringify(data, displayReplacer()));
+}
+
+/** Country wording of a text on its way out; the stored state keeps the engine's own texts. */
+function displayText(text: string): string { return getIdentityLocale().displayText?.(text) ?? text; }
+
+/** Applies the country wording to every text value of an answer (keys stay); undefined when the country has none. */
+function displayReplacer(): ((key: string, value: unknown) => unknown) | undefined {
+  const locale = getIdentityLocale();
+  if (!locale.displayText) return undefined;
+  return (_key, value) => (typeof value === "string" ? locale.displayText!(value) : value);
 }
 
 // Constant-time credential check: hash both sides to fixed length, then timingSafeEqual.
@@ -127,6 +139,12 @@ export function apiRoutes(req: http.IncomingMessage, res: http.ServerResponse, w
       stockTxns: w.state.stockTransactions.size, agents: w.state._agentState.pool.agents.size,
       specialtyServices: w.state.specialtyOrders.size, referrals: w.state._referralState.letters.size,
     }); return true;
+  }
+  // What the pages need to know about the active country: currency, wording, which statutory forms exist.
+  if (p === "/api/country") {
+    const { config, statutoryReports, uiLabels } = getIdentityLocale();
+    const { currency, currencySymbol } = getChargePolicy().config;
+    json(res, { countryCode: config.countryCode, displayName: config.displayName, currency, currencySymbol: currencySymbol ?? `${currency} `, statutoryReports, labels: uiLabels ?? {} }); return true;
   }
   if (p === "/api/patients/identity") {
     json(res, Array.from(w.state.patients.values()).map(p => ({ id: p.id, name: p.name, nik: p.identity?.nik?.value ?? "N/A", phone: p.phone, bloodType: `${p.bloodType}${p.rhesus ?? "+"}`, allergies: p.allergies, provinsi: p.identity?.addressKtp?.provinsi ?? "N/A", agama: p.identity?.religion ?? "N/A", statusKawin: p.identity?.maritalStatus ?? "N/A" }))); return true;
@@ -203,6 +221,10 @@ export function apiRoutes(req: http.IncomingMessage, res: http.ServerResponse, w
   if (p === "/api/inventory") { json(res, toArr(w.state.inventory)); return true; }
   if (p === "/api/inventory/low") { json(res, Array.from(w.state.inventory.values()).filter(i => i.stock < i.minStock)); return true; }
   if (p === "/api/report") { json(res, generateReport(w)); return true; }
+  if ((p === "/api/sirs" || p.startsWith("/api/sirs/")) && !getIdentityLocale().statutoryReports.includes("SIRS")) {
+    res.statusCode = 404;
+    json(res, { error: `The SIRS (RL) forms are not available for this country (${getIdentityLocale().config.displayName})` }); return true;
+  }
   if (p === "/api/sirs") { json(res, generateSirsReport(w)); return true; }
   if (p === "/api/sirs/rl1") { json(res, generateSirsReport(w).rl1); return true; }
   if (p === "/api/sirs/rl2a") { json(res, generateSirsReport(w).rl2a); return true; }
@@ -355,7 +377,7 @@ export function apiRoutes(req: http.IncomingMessage, res: http.ServerResponse, w
   // V M5.3: Identity data CSV (PII for reporting)
   if (p === "/api/export/identity.csv") {
     const patients = Array.from(w.state.patients.values());
-    const rows = ["id,name,age,gender,bloodType,rhesus,NIK,provinsi,kabupaten,kecamatan,kelurahan,phone,agama,statusKawin,allergies,morgueId"];
+    const rows = [getIdentityLocale().identityExportHeader?.join(",") ?? "id,name,age,gender,bloodType,rhesus,NIK,provinsi,kabupaten,kecamatan,kelurahan,phone,agama,statusKawin,allergies,morgueId"];
     for (const p of patients) {
       const ident = (p as Patient & { identity?: { nik?: { value: string }; addressKtp?: { provinsi: string; kabupaten: string; kecamatan: string; kelurahan: string } }; religion?: string; maritalStatus?: string }).identity;
       const nik = ident?.nik?.value ?? "";
@@ -385,7 +407,7 @@ export function apiRoutes(req: http.IncomingMessage, res: http.ServerResponse, w
     const charges = Array.from(w.state.charges.values());
     const rows = ["id,encounterId,patientId,description,amount,billedAt"];
     for (const c of charges) {
-      rows.push(`${esc(c.id)},${esc(c.encounterId)},${esc(c.patientId)},${esc(c.description)},${c.amount},${c.billedAt}`);
+      rows.push(`${esc(c.id)},${esc(c.encounterId)},${esc(c.patientId)},${esc(displayText(c.description))},${c.amount},${c.billedAt}`);
     }
     res.setHeader("Content-Type", "text/csv; charset=utf-8");
     res.setHeader("Content-Disposition", 'attachment; filename="charges.csv"');

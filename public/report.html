@@ -36,6 +36,7 @@ tr:hover td{background:var(--surface2)}
 <script>
 const API = '';
 async function load() {
+  const country = await fetch(API + '/api/country').then(x=>x.json());
   const r = await fetch(API + '/api/report').then(x=>x.json());
   document.getElementById('loading').style.display='none';
   document.getElementById('content').style.display='block';
@@ -49,7 +50,7 @@ async function load() {
     <div class="stat"><span class="val">${r.clinical.lab.total}</span><span class="lbl">Lab Orders</span></div>
     <div class="stat"><span class="val">${r.clinical.pharmacy.total}</span><span class="lbl">Med Orders</span></div>
     <div class="stat"><span class="val">${r.clinical.surgery.total}</span><span class="lbl">Surgery</span></div>
-    <div class="stat"><span class="val">IDR ${fmt(r.finance.totalChargeAmount)}</span><span class="lbl">Total Charges</span></div>
+    <div class="stat"><span class="val">${country.currency} ${fmt(r.finance.totalChargeAmount)}</span><span class="lbl">Total Charges</span></div>
   </div></div>`;
 
   html += `<h2>Top Diagnoses</h2><div class="card"><table><tr><th>ICD-10</th><th>Diagnosis</th><th>Cases</th><th>Improved</th><th>Deteriorated</th></tr>`;
@@ -74,7 +75,7 @@ async function load() {
     <div class="stat"><span class="val">${r.finance.totalClaims}</span><span class="lbl">Claims</span></div>
     <div class="stat"><span class="val">${r.finance.paidClaims}</span><span class="lbl">Paid</span></div>
     <div class="stat"><span class="val">${r.finance.deniedClaims}</span><span class="lbl">Denied</span></div>
-    <div class="stat"><span class="val">IDR ${fmt(r.finance.totalPaymentAmount)}</span><span class="lbl">Payments</span></div>
+    <div class="stat"><span class="val">${country.currency} ${fmt(r.finance.totalPaymentAmount)}</span><span class="lbl">Payments</span></div>
   </div></div>`;
 
   html += `<div style="margin-top:16px;color:var(--muted);font-size:10px">Generated at ${r.generatedAt} | Tick ${r.tick}</div>`;

@@ -16,6 +16,7 @@
 import type { Address, Gender, Identity, MaritalStatus, Religion, IIdentityLocale } from "@deers-rock/core/contracts";
 import { pickState, US_STATE_BY_FIPS } from "./us-geography.js";
 import { SIM_REFERENCE_YEAR, C } from "@deers-rock/core";
+import { US_UI_LABELS, usDisplayText } from "./us-labels.js";
 
 /** Fixed simulation reference year for ages (no wall clock); shared with the Indonesian locale. */
 export const US_REFERENCE_YEAR = SIM_REFERENCE_YEAR;
@@ -87,6 +88,17 @@ function band(u: number): [number, number] {
 
 export class USIdentityLocale implements IIdentityLocale {
   config = { countryCode: "US", displayName: "United States" };
+  /** Generic on purpose: placeholders that cannot be read as a real surgeon. Same count as the Indonesian list. */
+  surgeonNames = ["Surgeon A, MD", "Surgeon B, MD", "Surgeon C, MD", "Surgeon D, MD", "Surgeon E, MD"] as const;
+  /** ".example" is reserved for examples, so the URLs belong to nobody. No national ID: patients carry an MRN only. */
+  recordSystems = { host: "deers-rock.example", claimReference: "payer-reference" };
+  statutoryReports: readonly string[] = [];
+  identityExportHeader = [
+    "id", "name", "age", "gender", "bloodType", "rhesus", "MRN", "state", "county", "district", "city",
+    "phone", "religion", "maritalStatus", "allergies", "morgueId",
+  ] as const;
+  uiLabels = US_UI_LABELS;
+  displayText(text: string): string { return usDisplayText(text); }
 
   resetCounters(): void { resetMrnCounter(); }
 

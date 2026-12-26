@@ -19,7 +19,28 @@ export class IndonesiaIdentityLocale implements IIdentityLocale {
   identity(gender: Gender, rng?: () => number): Identity { return generateIdentity(gender, rng); }
   resetCounters(): void { resetNikCounter(); }
   ageOf(identity: Identity): number { return ageFromBirthDate(identity.birthDate); }
+  surgeonNames = ["Dr. Wijaya", "Dr. Santoso", "Dr. Kusuma", "Dr. Hidayat", "Dr. Pratama"] as const;
+  recordSystems = { host: "rs-deers-rock.go.id", nationalId: "http://www.dinkes.go.id/nik", claimReference: "cbg" };
+  statutoryReports = ["SIRS"] as const;
 }
+
+/** Puskesmas that take patients back after discharge (rujuk balik). */
+const PUSKESMAS_FACILITIES = [
+  { id: "PUSK-MKK-01", name: "Puskesmas Makassar Pusat" },
+  { id: "PUSK-MKK-02", name: "Puskesmas Mariso" },
+  { id: "PUSK-MKK-03", name: "Puskesmas Biringkanaya" },
+  { id: "PUSK-SUL-01", name: "Puskesmas Palopo" },
+  { id: "PUSK-SUL-02", name: "Puskesmas Watampone" },
+] as const;
+
+const FOLLOW_UP_REASONS: Readonly<Record<string, string>> = {
+  "I10": "Hipertensi — kontrol tekanan darah rutin",
+  "E11": "Diabetes tipe 2 — kontrol gula darah",
+  "J45": "Asma — evaluasi inhaler dan kontrol pernapasan",
+  "I50": "Gagal jantung — monitor berat badan dan edema",
+  "I63": "Stroke iskemik — rehabilitasi lanjutan",
+  "N18": "Penyakit ginjal kronis — monitoring fungsi ginjal",
+};
 
 /**
  * Sulawesi provinces linked to Makassar by the Trans-Sulawesi road. Senders
@@ -32,6 +53,7 @@ export class IndonesiaReferralNetwork implements IReferralNetwork {
   config = { countryCode: "ID", displayName: "Indonesia (Sistem Rujukan Berjenjang)" };
   facilities: readonly ReferralFacility[] = REFERRAL_FACILITIES;
   homeRegionCode = 73;
+  homeDistrictCode = 71;
   fallbackTarget = "RSC-001";
   reasons = [
     "Kasus memerlukan penanganan spesialis",
@@ -50,6 +72,10 @@ export class IndonesiaReferralNetwork implements IReferralNetwork {
   reachableByRoad(regionCode: string): boolean { return ROAD_PROVINCES.has(regionCode); }
   letterNote(from: ReferralFacility, toFacility: string): string {
     return `Dirujuk dari ${from.name} (${from.type}) ke ${toFacility}`;
+  }
+  followUpFacilities = PUSKESMAS_FACILITIES;
+  followUpReason(icdCategory: string): string {
+    return FOLLOW_UP_REASONS[icdCategory] ?? `Follow-up untuk ${icdCategory} — kontrol rutin di Puskesmas`;
   }
 }
 

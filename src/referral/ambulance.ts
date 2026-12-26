@@ -57,11 +57,14 @@ const ALS_SPEED_KMH = 80;
 const TICKS_PER_HOUR = 60; // 1 tick = 1 min
 
 export function initAmbulanceState(): AmbulanceState {
+  // The fleet is based at the home hospital. Position only: dispatch does not read it.
+  const net = getReferralNetwork();
+  const base = () => ({ provinceCode: net.homeRegionCode, regencyCode: net.homeDistrictCode });
   return {
     fleet: new Map([
-      ["AMB-ALS-001", { id: "AMB-ALS-001", tier: "ALS", status: "available", location: { provinceCode: 73, regencyCode: 71 }, speedKmh: ALS_SPEED_KMH }],
-      ["AMB-BLS-001", { id: "AMB-BLS-001", tier: "BLS", status: "available", location: { provinceCode: 73, regencyCode: 71 }, speedKmh: BLS_SPEED_KMH }],
-      ["AMB-BLS-002", { id: "AMB-BLS-002", tier: "BLS", status: "available", location: { provinceCode: 73, regencyCode: 71 }, speedKmh: BLS_SPEED_KMH }],
+      ["AMB-ALS-001", { id: "AMB-ALS-001", tier: "ALS", status: "available", location: base(), speedKmh: ALS_SPEED_KMH }],
+      ["AMB-BLS-001", { id: "AMB-BLS-001", tier: "BLS", status: "available", location: base(), speedKmh: BLS_SPEED_KMH }],
+      ["AMB-BLS-002", { id: "AMB-BLS-002", tier: "BLS", status: "available", location: base(), speedKmh: BLS_SPEED_KMH }],
     ]),
     dispatches: new Map(),
     counter: 0,

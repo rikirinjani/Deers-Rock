@@ -1,6 +1,6 @@
 import type { HospitalState } from "./state-store.js";
 import type { Patient, Encounter, LabOrder, MedicationOrder, RadiologyOrder, NurseNote, PhysicianOrder, SurgeryOrder, RespiratoryOrder, DietOrder, SocialWorkNote, EdTriage, MedicalChart } from "../patient/schema.js";
-import { deriveOutcome, OUTCOME_DISPLAY, OUTCOME_CODE_SYSTEM } from "./encounter-insights.js";
+import { deriveOutcome, outcomeDisplay, outcomeCodeSystem } from "./encounter-insights.js";
 
 type FhirResource = Record<string, unknown>;
 type FhirBundle = {
@@ -36,7 +36,7 @@ function buildPatientResource(patient: Patient): FhirResource {
 // Encounter.hospitalization.dischargeDisposition — additive, omitted while active.
 // Standard-concept alignment (Oracle F5): sembuh → home, meninggal → expired,
 // transfer → other-hcf, per http://terminology.hl7.org/CodeSystem/discharge-disposition.
-// The local CodeSystem (OUTCOME_CODE_SYSTEM) stays the wire format — no dual-coding.
+// The local CodeSystem (outcomeCodeSystem) stays the wire format — no dual-coding.
 function buildEncounterResource(enc: Encounter, state?: HospitalState): FhirResource {
   const outcome = state ? deriveOutcome(state, enc) : undefined;
   return {
@@ -50,7 +50,7 @@ function buildEncounterResource(enc: Encounter, state?: HospitalState): FhirReso
     diagnosis: [] as unknown[],
     hospitalization: outcome ? {
       dischargeDisposition: {
-        coding: [{ system: OUTCOME_CODE_SYSTEM, code: outcome, display: OUTCOME_DISPLAY[outcome] }],
+        coding: [{ system: outcomeCodeSystem(), code: outcome, display: outcomeDisplay(outcome) }],
       },
     } : undefined,
   };

@@ -52,11 +52,22 @@ export const US_FACILITIES: ReferralFacility[] = [
   fac("RMC-006", "Kanawha Regional Medical Center", "Regional Medical Center", "54", 250, 70, 200, 250),
 ];
 
+const FOLLOW_UP_REASONS: Readonly<Record<string, string>> = {
+  "I10": "Hypertension — routine blood pressure check",
+  "E11": "Type 2 diabetes — blood glucose check",
+  "J45": "Asthma — inhaler review and breathing check",
+  "I50": "Heart failure — weight and edema monitoring",
+  "I63": "Ischemic stroke — continued rehabilitation",
+  "N18": "Chronic kidney disease — kidney function monitoring",
+};
+
 export class USReferralNetwork implements IReferralNetwork {
   config = { countryCode: "US", displayName: "United States (EMTALA transfers)" };
   facilities: readonly ReferralFacility[] = US_FACILITIES;
   /** Ohio FIPS. */
   homeRegionCode = 39;
+  /** No county is modelled. */
+  homeDistrictCode = 0;
   fallbackTarget = "RMC-001";
   reasons = [
     "Specialty care not available at sending facility",
@@ -75,5 +86,10 @@ export class USReferralNetwork implements IReferralNetwork {
   reachableByRoad(regionCode: string): boolean { return regionCode in DISTANCE_KM; }
   letterNote(from: ReferralFacility, toFacility: string): string {
     return `Transferred from ${from.name} (${from.type}) to ${toFacility}`;
+  }
+  /** Follow-up goes back to the patient's own primary care, which is not modelled as a facility. */
+  followUpFacilities = [{ id: "PRIMARY-CARE", name: "Primary care clinic" }] as const;
+  followUpReason(icdCategory: string): string {
+    return FOLLOW_UP_REASONS[icdCategory] ?? `Follow-up for ${icdCategory} — routine check at a primary care clinic`;
   }
 }

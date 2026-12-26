@@ -4,8 +4,7 @@ import { EventQueue } from "./event-queue.js";
 import type { MedicalChart, SurgeryOrder } from "../patient/schema.js";
 import { appendCharge } from "./charge-generator.js";
 import { surgeryPrice } from "./price-tables.js";
-
-const SURGEONS = ["Dr. Wijaya", "Dr. Santoso", "Dr. Kusuma", "Dr. Hidayat", "Dr. Pratama"];
+import { getIdentityLocale } from "../locale/registry.js";
 
 /**
  * The operations the engine performs. `code` is our own ID, not a code from any published set; it keys the
@@ -50,6 +49,8 @@ export function surgeryHandler(state: HospitalState, clock: Clock, _queue: Event
   const encounter = activeEncounters[Math.floor(clock.rng() * activeEncounters.length)]!;
   const proc = PROCEDURES[Math.floor(clock.rng() * PROCEDURES.length)]!;
 
+  const surgeons = getIdentityLocale().surgeonNames;
+
   const surgery: SurgeryOrder = {
     id: `OR-${clock.tick}-${encounter.patientId}`,
     encounterId: encounter.id,
@@ -57,7 +58,7 @@ export function surgeryHandler(state: HospitalState, clock: Clock, _queue: Event
     procedureName: proc.name,
     procedureCode: proc.code,
     status: "scheduled",
-    surgeon: SURGEONS[Math.floor(clock.rng() * SURGEONS.length)]!,
+    surgeon: surgeons[Math.floor(clock.rng() * surgeons.length)]!,
     scheduledAt: clock.hospitalTimeMs,
     completedAt: null,
     notes: null,

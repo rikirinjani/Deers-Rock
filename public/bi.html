@@ -75,6 +75,7 @@
 <script>
 var charts = {};
 var biData = null;
+var country = null; // active country: currency and wording
 var hasChart = typeof Chart !== 'undefined';
 
 document.getElementById('tabs').addEventListener('click', function(e) {
@@ -111,10 +112,16 @@ function makeChart(id, config) {
 
 function fmt(n) { return (n || 0).toLocaleString(); }
 function pct(n) { return (n || 0) + '%'; }
-function rp(n) { return 'Rp ' + ((n || 0) / 1000).toFixed(0) + 'K'; }
+function money(n) { return country.currencySymbol + ((n || 0) / 1000).toFixed(0) + 'K'; }
+function L(k) { return Object.hasOwn(country.labels, k) ? country.labels[k] : k; }
 
 async function refresh() {
   try {
+    if (!country) {
+      var cr = await fetch('/api/country');
+      if (!cr.ok) throw new Error('HTTP ' + cr.status);
+      country = await cr.json();
+    }
     var resp = await fetch('/api/bi');
     if (!resp.ok) throw new Error('HTTP ' + resp.status);
     var d = await resp.json();
@@ -297,12 +304,12 @@ function renderFinancial() {
   var f = biData.financial;
   var el = document.getElementById('tab-financial');
   el.innerHTML = kpiRow([
-    { v: rp(f.totalChargeAmount), l: 'Total Charges', c: 'var(--green)' },
-    { v: rp(f.totalPaymentAmount), l: 'Payments Collected', c: 'var(--teal)' },
-    { v: rp(f.outstanding), l: 'Outstanding', c: 'var(--red)' },
+    { v: money(f.totalChargeAmount), l: 'Total Charges', c: 'var(--green)' },
+    { v: money(f.totalPaymentAmount), l: 'Payments Collected', c: 'var(--teal)' },
+    { v: money(f.outstanding), l: 'Outstanding', c: 'var(--red)' },
     { v: pct(f.collectionRate), l: 'Collection Rate', c: 'var(--yellow)' },
     { v: fmt(f.totalCharges), l: 'Charge Items', c: 'var(--accent)' },
-    { v: rp(f.avgChargePerPatient), l: 'Avg/Patient', c: 'var(--muted)' },
+    { v: money(f.avgChargePerPatient), l: 'Avg/Patient', c: 'var(--muted)' },
   ]);
   el.innerHTML += '<div class=chart-grid>' +
     '<div class=chart-box><h4>Charges vs Payments</h4><canvas id=fi-c1></canvas></div>' +
@@ -351,7 +358,7 @@ function renderWorkforce() {
   destroyCharts('wf-');
   makeChart('wf-c1', {
     type: 'bar', data: {
-      labels: roles.map(function(r) { return r[0]; }),
+      labels: roles.map(function(r) { return L(r[0]); }),
       datasets: [{ label: 'Count', data: roles.map(function(r) { return r[1]; }), backgroundColor: 'rgba(167,139,250,0.7)' }]
     }, options: { indexAxis: 'y', responsive: true, maintainAspectRatio: true, plugins: { legend: { display: false } }, scales: { x: { ticks: { color: '#8896a6', font: { size: 8 } } }, y: { ticks: { color: '#8896a6', font: { size: 8 } } } } }
   });
