@@ -14,8 +14,7 @@
  */
 import { writeFileSync } from "node:fs";
 import { createWorld, step } from "../engine/world.js";
-import { useUSLocale } from "../locale/us-locale.js";
-import { useUSAdapter } from "../engine/billing/us-adapter.js";
+import { configureCountry } from "../locale/configure-country.js";
 import { useStayOutcomes } from "../locale/registry.js";
 import { US_CCSR_MAPPING_VERSION, USStayOutcomes } from "../locale/us-stay-outcomes.js";
 import { US_CCSR_HOLDOUT } from "../locale/us-ccsr-holdout.js";
@@ -33,8 +32,7 @@ const ticks = Number(arg("ticks", "14400"));
 const patients = Number(arg("patients", "50"));
 const file = arg("result", "us-baseline.json");
 
-useUSLocale();
-useUSAdapter();
+configureCountry("US");
 
 const holdout = process.argv.includes("--holdout");
 if (holdout && process.argv.includes("--measure-tier")) throw new Error("--holdout and --measure-tier cannot be combined");

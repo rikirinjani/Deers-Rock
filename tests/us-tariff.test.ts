@@ -13,9 +13,11 @@ import { USClaimLifecycle, US_TERMS } from "../src/engine/billing/us-claims.js";
 import { USPriceBook, USChargePolicy, US_DRUG_PRICES } from "../src/engine/billing/us-prices.js";
 import { useUSAdapter, resetBillingAdapter } from "../src/engine/billing/us-adapter.js";
 import { getPriceBook, usePriceBook, getChargePolicy } from "../src/engine/billing/registry.js";
-import { INA_CBG, ICD9_PROCEDURES } from "../src/engine/ina-cbg.js";
+import { INA_CBG } from "../src/engine/ina-cbg.js";
+import { ICD9_PROCEDURES } from "../src/engine/procedure-codes.js";
 import { DRUG_CATALOG } from "../src/engine/drug-catalog.js";
-import { ambulanceFee, labPrice, radiologyPrice, drugPrice, edFee, respiratoryActivationFee, DRUG_PRICES } from "../src/engine/price-tables.js";
+import { ambulanceFee, labPrice, radiologyPrice, drugPrice, edFee, respiratoryActivationFee } from "../src/engine/price-tables.js";
+import { DRUG_PRICES } from "../src/engine/billing/indonesia-prices.js";
 import type { ClaimContext } from "../src/engine/billing/contracts.js";
 import { createWorld, runWorld } from "../src/engine/world.js";
 

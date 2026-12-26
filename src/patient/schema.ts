@@ -24,7 +24,7 @@ export interface Patient {
   medications: Medication[];
   /** Epic VI M6.2: morgue ID if deceased; null if alive */
   morgueId: string | null;
-  /** Mechanism of a trauma injury when known (e.g. from a referral or a police report); otherwise derived per patient (finance.ts injuryMechanism). */
+  /** Mechanism of a trauma injury when known (e.g. from a referral or a police report); otherwise derived per patient (billing/indonesia-payer.ts injuryMechanism). */
   injuryMechanism?: "traffic" | "other";
 }
 
@@ -335,7 +335,7 @@ export type ClaimDenialReason = "incomplete_coding" | "missing_documents" | "mis
  * ADR-015 D3 (Epic IX Phase 2): private-insurance tier data table.
  * Replaces the flat 70% coverage with 3 tiers (80/90/100% coverage,
  * 10/5/0% co-pay). No annual policy ceiling in wave 1 (deferred, D10).
- * Tier selection is deterministic — see `selectPrivateTier` in finance.ts.
+ * Tier selection is deterministic — see `selectPrivateTier` in billing/indonesia-claims.ts.
  */
 export interface PrivateTier {
   name: string;

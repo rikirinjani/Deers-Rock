@@ -49,7 +49,6 @@ import { kamarJenazahHandler, initKamarJenazahState } from "./kamar-jenazah.js";
 import { appointmentHandler, initAppointmentState } from "./appointment-scheduling.js";
 import { aiCoderHandler } from "./ai-coder.js";
 import { generateAgentPool } from "../agent/generator.js";
-import { REFERRAL_FACILITIES } from "../identity/data.js";
 import { C, cloneCounters, countersFromState, createWorldCounters, withCounters, syncDefaultCounters, type WorldCounters } from "./world-counters.js";
 import { resetJournalPurgeTick, resetJournalExportTick } from "./journal.js";
 import { initDemand, type DemandConfig } from "./scenario-demand.js";

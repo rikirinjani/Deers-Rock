@@ -15,9 +15,7 @@
 | `SeverityLevel` | type | `"I" \| "II" \| "III"` |
 | `CbgEntry` | interface | `{ icdCode, cbgGroup, tariffIdr, description, severity? }` |
 | `CC_LIST` | const | `Record<string, "mild" \| "major">` — 16 entries |
-| `ICD9_PROCEDURES` | const | `{ code, name, icdCodes[] }[]` — 23 entries |
 | `INA_CBG` | const | `CbgEntry[]` — 68 entries |
-| `getProceduresForDiagnosis(icdCode)` | function | → `{ code, name }[]` |
 | `inferSeverity(diagnosisCodes[])` | function | → `SeverityLevel` |
 | `lookupCbgTariff(icdCode, severity?)` | function | → `CbgEntry \| undefined` |
 | `getCbgSuffix(severity)` | function | → `"A" \| "B" \| "C"` |
@@ -35,8 +33,8 @@
 ### Known Issues / Edge Cases
 
 - **Fenced:** Full INA-CBG (1,075 groups) not implemented. Severity II/III coverage is approximated via multiplier, not official tariff tables.
-- `getProceduresForDiagnosis` only matches exact ICD-10 code. Does not handle code prefix matching (e.g., I10 should not match I10.x subcodes).
-- `ICD9_PROCEDURES` is a partial map — many diagnoses have no procedure pool entries.
+- `getProceduresForDiagnosis` (in `src/engine/procedure-codes.ts` since Epic X M10.6, used by the charts of every country) only matches exact ICD-10 code. Does not handle code prefix matching (e.g., I10 should not match I10.x subcodes).
+- `ICD9_PROCEDURES` (same file) is a partial map — many diagnoses have no procedure pool entries.
 
 ### Dependencies
 
@@ -84,7 +82,7 @@
 - `clock.ts` (Clock)
 - `event-queue.ts` (EventQueue)
 - `patient/schema.ts` (InsuranceClaim, Payment, etc.)
-- `charge-generator.ts` (generateCharge, CHARGE_RATES, ROOM_CLASS_MULTIPLIER)
+- `charge-generator.ts` (generateCharge)
 - `ina-cbg.ts` (lookupCbgTariff, inferSeverity)
 
 ---
@@ -262,14 +260,12 @@
 
 | Symbol | Kind | Signature |
 |--------|------|-----------|
-| `CHARGE_RATES` | const | `Record<ChargeCategory, number>` — 10 categories |
-| `ROOM_CLASS_MULTIPLIER` | const | `Record<RoomClass, number>` — 9 room classes |
 | `ADMIN_TARIFF` | const | `150000` |
 | `generateCharge(charges, clock, encounterId, patientId, category, description, amount?)` | function | → `Map<string, Charge>` |
 
 ### Invariants
 
-- `CHARGE_RATES` are in IDR. Categories: lab (250K), radiology (500K), pharmacy (75K), surgery (5M), room (350K), consult (150K), emergency (400K), respiratory (200K), supply (50K), administration (150K).
+- `CHARGE_RATES` and `ROOM_CLASS_MULTIPLIER` live in `src/engine/billing/indonesia-charges.ts`, behind `IChargePolicy`. `CHARGE_RATES` are in IDR. Categories: lab (250K), radiology (500K), pharmacy (75K), surgery (5M), room (350K), consult (150K), emergency (400K), respiratory (200K), supply (50K), administration (150K).
 - `ROOM_CLASS_MULTIPLIER`: vvip=4×, vip=3×, kelas-1=2×, kelas-2=1.5×, kelas-3=1×, icu=3.5×, hcu=2×, nicu=3.5×, picu=3.5×.
 - `generateCharge` uses a global counter `chargeCounter` (starts at 0, never reset). Charge IDs are `CHG-{counter}-{patientId}`.
 - If `amount` is provided, it overrides `CHARGE_RATES[category]`.

@@ -5,7 +5,8 @@ import { createState } from "../src/engine/state-store.js";
 import { generatePatientPool } from "../src/patient/generator.js";
 import { billingHandler, inpatientCashierHandler } from "../src/engine/finance.js";
 import { appendCharge } from "../src/engine/charge-generator.js";
-import { DRUG_PRICES, labPrice, radiologyPrice, surgeryPrice, dialysisPrice, radiotherapyPrice, edFee, specialtyConsultFee } from "../src/engine/price-tables.js";
+import { DRUG_PRICES } from "../src/engine/billing/indonesia-prices.js";
+import { labPrice, radiologyPrice, surgeryPrice, dialysisPrice, radiotherapyPrice, edFee, specialtyConsultFee } from "../src/engine/price-tables.js";
 import type { Encounter, RoomClass } from "../src/patient/schema.js";
 
 const MS_PER_TICK = 60_000;

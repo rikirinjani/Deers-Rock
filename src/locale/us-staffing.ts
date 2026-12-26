@@ -13,13 +13,12 @@
  * assistants have no roster role. M10.5c second pass added lab, records and coding, security, cleaning, social
  * work, physio and occupational therapy, nutrition, nurse anaesthetists, nurse midwives (CNMs only), dentists,
  * psychologists, billing clerks and office admin (medical secretaries + receptionists). Roles with no sourced
- * figure (sopir_ambulans, staf_keuangan, staf_inventaris) keep the Indonesian formula.
+ * figure (sopir_ambulans, staf_keuangan, staf_inventaris) keep the legacy formula (LEGACY_STAFF_RULES).
  *
  * Deterministic constants: no RNG, no clock.
  */
 import type { IStaffing } from "./contracts.js";
 import type { AgentRole } from "../agent/types.js";
-import { IndonesiaStaffing } from "./indonesia.js";
 
 export const US_STAFFED_BEDS_2024 = 907_216;
 
@@ -77,11 +76,20 @@ export const US_STAFF_PER_BED: Readonly<Partial<Record<AgentRole, number>>> = {
   admin: (E.medicalSecretaries + E.receptionists) / US_STAFFED_BEDS_2024,
 };
 
+/**
+ * Roles without a sourced US figure: max(minimum, round(beds / ratio)), the same numbers as the Indonesian pack
+ * (tests/us-staffing.test.ts compares them). Any other role gets one per 1000 beds, no minimum.
+ */
+const LEGACY_STAFF_RULES: Readonly<Partial<Record<AgentRole, readonly [ratio: number, min: number]>>> = {
+  staf_keuangan: [60, 2], staf_inventaris: [80, 2], sopir_ambulans: [100, 2],
+};
+
 export class USStaffing implements IStaffing {
   config = { countryCode: "US", displayName: "United States" };
-  private readonly fallback = new IndonesiaStaffing();
   headcount(role: AgentRole, totalBeds: number): number {
     const perBed = US_STAFF_PER_BED[role];
-    return perBed === undefined ? this.fallback.headcount(role, totalBeds) : Math.max(1, Math.round(totalBeds * perBed));
+    if (perBed !== undefined) return Math.max(1, Math.round(totalBeds * perBed));
+    const [ratio, min] = LEGACY_STAFF_RULES[role] ?? [1000, 0];
+    return Math.max(min, Math.round(totalBeds / ratio));
   }
 }
