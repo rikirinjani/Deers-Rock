@@ -134,28 +134,16 @@ export function edDischargeHandler(state: HospitalState, clock: Clock, _queue: E
       const newEncounters = new Map(state.encounters);
       const enc = newEncounters.get(t.encounterId);
       if (enc) {
-        if (admitted) {
-          // Admitted ED patient continues as inpatient — encounter stays active.
-          newEncounters.set(t.encounterId, { ...enc, endTime: clock.hospitalTimeMs, status: "active" });
-        } else if (isFastTrack) {
-          // ADR-016 D4: Fast-track — close ED encounter, schedule POLI visit.
-          // The POLI visit is created by the outpatient handler on the next
-          // tick%4 cycle using the referral letter mechanism (wave 2).
-          newEncounters.set(t.encounterId, {
-            ...enc,
-            endTime: clock.hospitalTimeMs,
-            status: "discharged",
-            _severityAtClose: computeSeveritySnapshot(state, enc, tickFromMs(clock.hospitalTimeMs)),
-          });
-        } else {
-          // Discharged ED patient — close encounter normally.
-          newEncounters.set(t.encounterId, {
-            ...enc,
-            endTime: clock.hospitalTimeMs,
-            status: "discharged",
-            _severityAtClose: computeSeveritySnapshot(state, enc, tickFromMs(clock.hospitalTimeMs)),
-          });
-        }
+        // Every disposition closes the ED visit. "Admitted" is only the triage outcome: it creates no bed stay,
+        // because the rate in admissionHandler already stands for all inpatient admissions. The closed visit leaves
+        // the patient available to that handler; an active encounter would block them.
+        // Fast-track (ADR-016 D4): the POLI visit is created by the outpatient handler (wave 2).
+        newEncounters.set(t.encounterId, {
+          ...enc,
+          endTime: clock.hospitalTimeMs,
+          status: "discharged",
+          _severityAtClose: computeSeveritySnapshot(state, enc, tickFromMs(clock.hospitalTimeMs)),
+        });
       }
 
       // ADR-015 D7: ED fee by acuity, billed ONCE per encounter at

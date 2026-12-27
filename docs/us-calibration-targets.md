@@ -525,26 +525,77 @@ This is the only current set; every other table of hashes in this file is histor
 
 | Check | Current |
 |---|---|
-| Indonesia, E1 `runner.ts 10 1000`, CSV | `285fee830a68758a` |
-| Indonesia, E1 summary | `d73745131ff6705c` |
-| Indonesia, finance golden 42/60/900 | `4536e5180a34df53` |
-| Indonesia, finance golden 7/40/1500 | `d5eeb3384691a296` |
-| Indonesia, finance golden 123/50/2000 | `06766b4290668641` |
-| US default (random disasters off), 7,200 ticks | `cdfdccd4a7d84474` |
-| US default (random disasters off), 14,400 ticks | `1753c498c74a63ed` |
-| US with `--random-disasters`, 7,200 ticks | `63a1d2edb3f577f9` |
-| US with `--random-disasters`, 14,400 ticks | `b641193292a30ec7` |
+| Indonesia, E1 `runner.ts 10 1000`, CSV | `1a246b56f52c2831` |
+| Indonesia, E1 summary | `0e17da3ac8eb3c0f` |
+| Indonesia, finance golden 42/60/900 | `019ebbcb4decaa5d` |
+| Indonesia, finance golden 7/40/1500 | `af89647f13176424` |
+| Indonesia, finance golden 123/50/2000 | `0ff074d3e472defc` |
+| US default (random disasters off), 7,200 ticks | `a20b49bf61007f99` |
+| US default (random disasters off), 14,400 ticks | `48689f003824305d` |
+| US with `--random-disasters`, 7,200 ticks | `98ccb02660599075` |
+| US with `--random-disasters`, 14,400 ticks | `42c752c10d1dd4b8` |
 
-US runs: `src/experiment/us-baseline.ts --seed 7 --patients 50`, the result as compact JSON without `wallSeconds`. The Indonesian values date from the billing fix (next section), the US values from the admission rate per bed ("US inpatient admissions scale with beds").
+US runs: `src/experiment/us-baseline.ts --seed 7 --patients 50`, the result as compact JSON without `wallSeconds`. All nine date from the closing of "admitted" ED visits (next section), which replaced the earlier values of the same day.
 
 ### Known limits
 
-- **"Admitted" ED visits are never closed (open bug, both countries):** an ED visit marked "admitted" gets no bed and stays open for good, so that patient can never be admitted to a bed later. The records also stay in memory. In US runs at 131 beds, 371 to 412 such visits were open after 10 days.
-- The limits of the billing totals are in the next section.
+- **"Admitted" ED visits** are closed since 2026-12-27. What that fix leaves open is listed in the next section.
+- The limits of the billing totals are in "Billing fix of 2026-12-27".
 
-## Billing fix of 2026-12-27 (US values are history, replaced the same day)
+## "Admitted" ED visits are closed (2026-12-27)
 
-The US values in the last column were replaced the same day, because US admissions now scale with the number of beds and are fewer at 131 beds. The Indonesian values in it are still current.
+**Cause:** an ED visit marked "admitted" got an end time but stayed active for good. The patient could never be admitted to a bed, and the open visits took orders and charges meant for inpatients. They also filled the 500-encounter limit, so closed encounters were pruned within minutes, often before they were billed.
+
+**Fix:** the visit is closed like any other ED visit (`edDischargeHandler`, `src/engine/emergency.ts`). It creates no bed stay, because the admission rate already stands for all inpatient admissions. Both countries share this code.
+
+### Before and after
+
+14,400 ticks (10 days), 131 beds, 50 starting patients, US with random disasters off. Mean per run; Indonesia seeds 30-32, US seeds 30-35. Indonesia has only three seeds because the old code needed 25 minutes or more per run. "Received" is what insurers paid.
+
+| Measure | Indonesia before | Indonesia after | US before | US after |
+|---|---|---|---|---|
+| Stuck visits at the end | 3,614 | 0 | 389 | 0 |
+| Patients blocked by one, % | 60 | 0 | 14.5 | 0 |
+| Admissions per day | 22.9 | 22.1 | 17.0 | 16.9 |
+| Occupancy, whole run, % | 65.2 | 64.5 | 42.1 | 42.4 |
+| Length of stay, days | 4.80 | 4.78 | 3.77 | 3.75 |
+| Deaths / closed stays, pooled | 16 / 351 | 20 / 350 | 2 / 553 | 4 / 532 |
+| Claims filed | 498 | 6,055 | 1,431 | 1,864 |
+| Billed | Rp 2.1 bn | Rp 41.8 bn | $12.1 m | $25.2 m |
+| Received | Rp 1.7 bn | Rp 36.2 bn | $1.7 m | $2.4 m |
+| Patient shares collected / due | 113 / 186 | 462 / 462 | 1,126 / 1,130 | 1,478 / 1,478 |
+| Inpatient stays pruned unbilled / closed | 102 / 117 | 0 / 117 | 1.7 / 92 | 0 / 89 |
+
+- **Reading:** the money changes a lot, most of all in Indonesia. Admissions, occupancy, length of stay and deaths show no clear change in either country.
+- **Double charges:** none found (claims, patient shares, administration and ED fees).
+
+### Open limits
+
+- **Do not use money figures from before this fix**, above all the Indonesian ones.
+- **Late charges:** charges that arrive after the claim is filed are not billed. This rose from Rp 0.19 bn to 2.3 bn per run, and in the US from $0.67 m to $0.94 m.
+- **Missing administration fees:** an ED visit that closes between two billing passes (every 5 minutes) gets no administration fee. This rose from 214 to 870 visits per run in Indonesia and from 44 to 127 in the US, because "admitted" visits can now close that fast too.
+- **Old snapshots:** visits that were already stuck when a snapshot was saved stay stuck after it is loaded.
+- **Repeat admissions depend on the 500-encounter limit:** a patient whose encounters are all pruned looks as if they were never discharged and goes back to the front of the admission queue. Repeat admissions went from 10 to 34 % in Indonesia and from 37 to 28 % in the US. This is not a readmission model.
+- **SIRS bed turnover and gross death rate (corrected 2026-12-27):** RL3, RL4a, RL7 and RL8 now count closed inpatient stays only and each death once, taken from the outcome records, which are never pruned. Without those records (a snapshot that lacks them) the report counts the closed stays still in memory and only their deaths; older stays are missing.
+- **SIRS figures that are still wrong or unclear:** the net death rate ignores the 48-hour rule and equals the gross rate; `deathAfter48Hours` compares minutes since the start of the run with 48; the death rates are in percent, and whether they should be per 1,000 is open; the infection rate divides by all encounters in memory; discharges, inpatient days and length of stay in RL3, RL4a and RL8 cover only the stays still in memory.
+
+### Reference values before and after
+
+| Check | Before (history) | After |
+|---|---|---|
+| Indonesia, E1 `runner.ts 10 1000`, CSV | `285fee830a68758a` | `1a246b56f52c2831` |
+| Indonesia, E1 summary | `d73745131ff6705c` | `0e17da3ac8eb3c0f` |
+| Indonesia, finance golden 42/60/900 | `4536e5180a34df53` | `019ebbcb4decaa5d` |
+| Indonesia, finance golden 7/40/1500 | `d5eeb3384691a296` | `af89647f13176424` |
+| Indonesia, finance golden 123/50/2000 | `06766b4290668641` | `0ff074d3e472defc` |
+| US default (random disasters off), 7,200 ticks | `cdfdccd4a7d84474` | `a20b49bf61007f99` |
+| US default (random disasters off), 14,400 ticks | `1753c498c74a63ed` | `48689f003824305d` |
+| US with `--random-disasters`, 7,200 ticks | `63a1d2edb3f577f9` | `98ccb02660599075` |
+| US with `--random-disasters`, 14,400 ticks | `b641193292a30ec7` | `42c752c10d1dd4b8` |
+
+## Billing fix of 2026-12-27 (values are history, replaced the same day)
+
+The US values in the last column were replaced the same day, because US admissions now scale with the number of beds and are fewer at 131 beds. The Indonesian values were replaced the same day too, because "admitted" ED visits are now closed (section above).
 
 | Check | Before the billing fix | After the billing fix |
 |---|---|---|
@@ -569,7 +620,7 @@ The E1 and finance rows are Indonesian. US runs: `src/experiment/us-baseline.ts 
 
 Seen, not fixed:
 
-- **Uncollected patient shares:** when an encounter is pruned before the cashier gets to its claim, the patient's share is never collected. In the Indonesian run (seed 7, 7,200 ticks) this was 35 of 88 shares; in the US run none.
+- **Uncollected patient shares:** when an encounter is pruned before the cashier gets to its claim, the patient's share is never collected. In the Indonesian run (seed 7, 7,200 ticks) this was 35 of 88 shares; in the US run none. In the runs above, with "admitted" ED visits closed, all Indonesian shares were collected and one US share (of about 8,900) was still open at the end.
 - **BI collection rate:** `src/api/bi.ts` divides the payments in memory (the latest 50) by all charges in memory, so it is not a real collection rate.
 - **Event journal:** when payments or charges are added, `logStateDiff` in `src/engine/world.ts` logs the oldest entries in memory instead of the new ones.
 - **Khanza accounting:** `packages/adapter-khanza/src/accounting.ts` reads a claim field `paidAmount` that claims do not have, so insurer payments are never booked.
@@ -691,7 +742,7 @@ From the 42 % measured above to 75 %, one step at a time:
 
 ### Reference values
 
-Indonesian values, API, FHIR and SIRS output are unchanged. The four US values changed; the new ones are in "Current reference values", the ones before are in "Billing fix of 2026-12-27".
+Indonesian values, API, FHIR and SIRS output are unchanged. The four US values changed. They were replaced the same day when "admitted" ED visits were closed, and are in the "Before" column of that section; the ones before them are in "Billing fix of 2026-12-27".
 
 **Cause:** fewer admissions. The fields that differ are the stays, deaths, occupied beds and discharges, the per-diagnosis tables, the claim sample and, at 7,200 ticks, the surviving ED encounters.
 
@@ -700,4 +751,4 @@ Indonesian values, API, FHIR and SIRS output are unchanged. The four US values c
 - **Earlier US results** (case-mix fit, tier mix, death checks) were made at the old rate and were not repeated.
 - **Same rate for every size:** we hold no source for admissions per bed by hospital size.
 - **Surges come on top:** on 68 days a year the US calendar raises admissions by more than 30 %, which would put a full year about 7 % above the source. The calendar factors are themselves unsourced. The runs here end before the first such day (1 July).
-- **ED visits marked "admitted"** get no bed and are never closed; see the known limits under "Current reference values". Not fixed here.
+- **ED visits marked "admitted"** were never closed when these runs were made. Fixed afterwards; see "'Admitted' ED visits are closed".
