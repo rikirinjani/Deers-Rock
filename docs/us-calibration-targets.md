@@ -493,7 +493,7 @@ Without the tier adjustment (stays x share outside windows x rate): 14.9.
 - **The pooled rate is probably too high**, so the added deaths are more likely an upper guide than an estimate. The default stays 0; nothing was adjusted afterwards.
 - These codes are 773 of 3,829 closed stays (20.2 %).
 
-## Regression gates since 2026-12-24 (Indonesian default, owner-accepted)
+## Regression gates of 2026-12-24 (Indonesian default, history)
 
 | Check | Before | 2026-12-24 |
 |---|---|---|
@@ -505,11 +505,11 @@ Without the tier adjustment (stays x share outside windows x rate): 14.9.
 
 Two bug fixes cause the change, each checked on its own: separate random draws for emergency discharges in the same tick (all five), and "supportive" / "NIV" respiratory orders resolving to a real therapy type (the last two finance values). With both switched off, the E1 CSV and the finance hashes are the old ones. Older freeze records keep the old values: they belong to the older code.
 
-## Regression gates since 2026-12-25 (Indonesian default, owner-accepted)
+## Regression gates of 2026-12-25 (Indonesian default, history, replaced on 2026-12-27)
 
 These replace the finance values of 2026-12-24 above; the two E1 values are unchanged.
 
-| Check | 2026-12-24 | After the ID rename | After the hip fix | Now (dialysis fix) |
+| Check | 2026-12-24 | After the ID rename | After the hip fix | After the dialysis fix |
 |---|---|---|---|---|
 | E1 `runner.ts 10 1000`, CSV | `f98b38549741ea3e` | same | same | `f98b38549741ea3e` |
 | E1 summary | `27662330dc55a031` | same | same | `27662330dc55a031` |
@@ -519,11 +519,43 @@ These replace the finance values of 2026-12-24 above; the two E1 values are unch
 
 Three separate causes. (1) Operations are keyed by our own IDs (`PROC-...`, list in `src/engine/surgery.ts`), and the ID is part of each surgery charge; with the IDs mapped back, the output is byte-identical to 2026-12-24. (2) The hip fracture protocol now orders the hip replacement under its own ID instead of the gallbladder operation's, so it is charged 15,000,000 instead of 12,000,000 IDR (US: 55,000 instead of 28,000 USD). Only the last finance run contains such orders (two). (3) A dialysis complication is picked with one random draw instead of a random sort, whose number of draws depended on the Node version; the later draws of the last finance run shift. All five values are now equal under Node 22.23.2 and Node 26.5.0; before this fix, finance 42/60/900 differed under Node 26.
 
-## US reference runs since 2026-12-27 (owner-accepted)
+## Current reference values since 2026-12-27, after the billing fix (both countries, owner-accepted)
+
+This is the current set. The earlier sections, and the US set accepted earlier the same day (next section), are history. SHA-256, first 16 characters, Node 22.23.2; each new value was obtained at least twice.
+
+| Check | Before the billing fix | Current |
+|---|---|---|
+| E1 `runner.ts 10 1000`, CSV | `f98b38549741ea3e` | `285fee830a68758a` |
+| E1 summary | `27662330dc55a031` | `d73745131ff6705c` |
+| Finance golden 42/60/900 | `cdef3d0416de5c0b` | `4536e5180a34df53` |
+| Finance golden 7/40/1500 | `502bf2ebf77383d7` | `d5eeb3384691a296` |
+| Finance golden 123/50/2000 | `0301553e66a002d7` | `06766b4290668641` |
+| US default (random disasters off), 7,200 ticks | `317007cbe28ce7ed` | `4d9b5b4524bbb90e` |
+| US default (random disasters off), 14,400 ticks | `c6dd9eec66579665` | `c6dd9eec66579665` (unchanged) |
+| US with `--random-disasters`, 7,200 ticks | `1017e1b4184920c3` | `e60f0c17a2a896b4` |
+| US with `--random-disasters`, 14,400 ticks | `f9fad1c22fda9b00` | `8345693527c1afd5` |
+
+The E1 and finance rows are Indonesian. US runs: `src/experiment/us-baseline.ts --seed 7 --patients 50`, the result as compact JSON without `wallSeconds`.
+
+**Cause:** two bugs in the shared finance code are fixed. A settled claim was filed again after it was pruned, and the cashier collected the same claim repeatedly; now an encounter is billed at most once and its patient share is collected at most once (`src/engine/billing/billed-once.ts`). Stays, deaths, length of stay and case mix did not change. In the E1 CSV only `totalCharges` (charges still in memory) differs, in the US results only `prunedClaimSamplePayers`. The unchanged US value is a coincidence: one of its 100 sampled claims differs, but has the same payer type.
+
+### Known limits of the billing totals
+
+- **Runs from before this fix:** payment totals summed over a run are too high in both countries. Do not use them.
+- **Totals over a run:** claims and payments are still pruned (`src/engine/cleanup.ts`), so the final state holds only the latest ones. Count during the run.
+
+Seen, not fixed:
+
+- **Uncollected patient shares:** when an encounter is pruned before the cashier gets to its claim, the patient's share is never collected. In the Indonesian run (seed 7, 7,200 ticks) this was 35 of 88 shares; in the US run none.
+- **BI collection rate:** `src/api/bi.ts` divides the payments in memory (the latest 50) by all charges in memory, so it is not a real collection rate.
+- **Event journal:** when payments or charges are added, `logStateDiff` in `src/engine/world.ts` logs the oldest entries in memory instead of the new ones.
+- **Khanza accounting:** `packages/adapter-khanza/src/accounting.ts` reads a claim field `paidAmount` that claims do not have, so insurer payments are never booked.
+
+## US reference runs of 2026-12-27, before the billing fix (history, replaced the same day)
 
 `src/experiment/us-baseline.ts --seed 7 --patients 50`, SHA-256 (first 16 characters) of the result as compact JSON without `wallSeconds`, Node 22.23.2. Each new value was run twice.
 
-| Run | Ticks | 2026-12-26 | Now |
+| Run | Ticks | 2026-12-26 | After the MS-DRG coding change |
 |---|---|---|---|
 | Default (random disasters off) | 7,200 | `115127a312c4aac6` | `317007cbe28ce7ed` |
 | Default (random disasters off) | 14,400 | `be5f4348e8d24b72` | `c6dd9eec66579665` |
@@ -531,15 +563,6 @@ Three separate causes. (1) Operations are keyed by our own IDs (`PROC-...`, list
 | With `--random-disasters` | 14,400 | `eb0d91803baa1ab4` | `f9fad1c22fda9b00` |
 
 **Cause:** US charts are now coded with MS-DRG instead of INA-CBG, so charts with F10, F11, T40 or K70 no longer stay uncoded and hold up the others, and claims are filed at other times. In all four runs only `prunedClaimSamplePayers` (the payers of the latest claims) differs. The Indonesian values of 2026-12-25 above are unchanged.
-
-### Known limits: do not rely on US payment totals
-
-Two older bugs in the shared finance code are not fixed. They were measured in a US run (seed 7, 7,200 ticks); the code is the same for Indonesian worlds. Fixing them may change the reference values of both countries, so it is a separate owner decision.
-
-- **Claims are filed again after pruning.** Only about 100 claims stay in memory (`MAX_CLAIMS` in `src/engine/cleanup.ts`). When a settled claim is removed while its encounter remains, the same claim is filed and settled again: 1,771 filings for 717 different claims.
-- **The cashier collects the same claim repeatedly.** `processCashier` in `src/engine/finance.ts` does not mark a claim as collected: 4,020 payments for 475 different claims.
-
-Claim counts, claim amounts and patient payments summed over a run are therefore too high unless each claim is counted once.
 
 ## US reference runs of 2026-12-26 (history, replaced on 2026-12-27)
 

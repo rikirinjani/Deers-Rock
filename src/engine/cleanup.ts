@@ -3,6 +3,7 @@ import type { Clock } from "./clock.js";
 import { EventQueue } from "./event-queue.js";
 import type { Charge, InsuranceClaim, Payment } from "../patient/schema.js";
 import { isBoundedStateEnabled } from "./config.js";
+import { isPatientShareOpen } from "./billing/billed-once.js";
 
 const MAX_LAB = 500;
 const MAX_MED = 500;
@@ -53,7 +54,9 @@ export function cleanupHandler(state: HospitalState, clock: Clock, _queue: Event
     stockTransactions: pruneOldest(state.stockTransactions, MAX_STOCK, () => true, o => o.timestamp),
     nurseNotes: pruneOldest(state.nurseNotes, MAX_NURSING, () => true, o => o.timestamp),
     charges: pruneOldest(state.charges, MAX_CHARGES, (o: Charge) => o.paid, o => o.billedAt),
-    insuranceClaims: pruneOldest(state.insuranceClaims, MAX_CLAIMS, (o: InsuranceClaim) => o.status === "paid" || o.status === "denied", o => o.submittedAt),
+    insuranceClaims: pruneOldest(state.insuranceClaims, MAX_CLAIMS,
+      // a paid claim stays until the cashier has collected the patient's share
+      (o: InsuranceClaim) => (o.status === "paid" || o.status === "denied") && !isPatientShareOpen(o, state.encounters.get(o.encounterId)), o => o.submittedAt),
     payments: pruneOldest(state.payments, MAX_PAYMENTS, () => true, o => o.paidAt),
     encounters: pruneOldest(state.encounters, MAX_ENCOUNTERS, o => o.status !== "active" && o.endTime !== null, o => o.endTime ?? o.startTime),
   };

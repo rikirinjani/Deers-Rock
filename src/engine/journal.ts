@@ -5,6 +5,7 @@ import fs from "node:fs";
 import type { HospitalState, LearningMemory } from "./state-store.js";
 import type { EventQueue } from "./event-queue.js";
 import { isDurableQueueEnabled } from "./config.js";
+import { backfillBillingMarkers } from "./billing/billed-once.js";
 import { initBloodBank } from "./blood-bank.js";
 import { initMicroState } from "./microbiology.js";
 import { initPathoState } from "./pathology.js";
@@ -478,7 +479,7 @@ export const SNAPSHOT_INTERVAL = 100;
 function deserializeState(json: string): HospitalState {
   const d = JSON.parse(json);
 
-  const state = {
+  const state = backfillBillingMarkers({
     patients: arrToMap(d.p), beds: arrToMap(d.b), encounters: arrToMap(d.e),
     wardCapacity: d.wc, waitingRoom: d.wr,
     labOrders: arrToMap(d.lo), medicationOrders: arrToMap(d.mo),
@@ -549,14 +550,14 @@ function deserializeState(json: string): HospitalState {
     _coderLearningState: { outcomes: d.coderLearning?.outcomes ?? [], accuracyHistory: new Map(d.coderLearning?.accuracyHistory ?? []) },
     ...(d.demand ? { _demand: d.demand } : {}),
     ...(d.layout ? { _layout: d.layout } : {}),
-  } as HospitalState & { __durableQueue: SnapshotQueueEvent[]; __snapshotV: unknown };
+  } as HospitalState);
   // ADR-004 D1: carry the ordered pending-event list + format version on the
   // deserialized state for the resume path (resumeWorld consumes and strips
   // these transient props). Old snapshots without `v`/`queue` yield an empty
   // list here — never throw. The ONE stderr warning fires in resumeWorld, so
   // read-only snapshot loads (API/export) stay quiet.
-  (state as { __durableQueue: SnapshotQueueEvent[] }).__durableQueue = extractStoredQueue(d);
-  (state as { __snapshotV: unknown }).__snapshotV = (d as { v?: unknown }).v;
+  (state as unknown as { __durableQueue: SnapshotQueueEvent[] }).__durableQueue = extractStoredQueue(d);
+  (state as unknown as { __snapshotV: unknown }).__snapshotV = (d as { v?: unknown }).v;
   if (d.counters) (state as unknown as { __counters: unknown }).__counters = d.counters;
   return state;
 }
