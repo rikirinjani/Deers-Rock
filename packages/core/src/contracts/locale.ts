@@ -202,3 +202,17 @@ export interface IEdDemand {
   /** Ticks between ED arrivals (at least 1) for a hospital with this many beds. */
   arrivalIntervalTicks(totalBeds: number): number;
 }
+
+/**
+ * Inpatient demand (Epic X, US fix 4): how often the engine admits a batch of patients to beds in a hospital of a
+ * given bed count. This is the only path that creates inpatient stays (an "admitted" ED visit gets no bed and no
+ * inpatient encounter), so the rate stands for all inpatient admissions together. Scenario demand does not use it.
+ */
+export interface IInpatientDemand {
+  config: ILocaleConfig;
+  /**
+   * Probability (0 to 1) that a batch is admitted in one tick (one minute), before the surge factor and while beds are
+   * free. `meanBatch` is the engine's mean number of patients per batch, so a pack can turn admissions per day into batches.
+   */
+  admissionBatchProbability(totalBeds: number, meanBatch: number): number;
+}

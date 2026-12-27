@@ -5,7 +5,7 @@
  * defaults from packages/adapter-indonesia at load, so engine code imports the registry from here.
  */
 import { registerLocaleDefaults } from "@deers-rock/core";
-import { IndonesiaIdentityLocale, IndonesiaReferralNetwork, IndonesiaCaseMix, IndonesiaCalendar, IndonesiaFormulary, IndonesiaProtocolSet, IndonesiaShiftSchedule, IndonesiaStaffing, IndonesiaEdDemand, IndonesiaStayOutcomes } from "@deers-rock/adapter-indonesia";
+import { IndonesiaIdentityLocale, IndonesiaReferralNetwork, IndonesiaCaseMix, IndonesiaCalendar, IndonesiaFormulary, IndonesiaProtocolSet, IndonesiaShiftSchedule, IndonesiaStaffing, IndonesiaEdDemand, IndonesiaInpatientDemand, IndonesiaStayOutcomes } from "@deers-rock/adapter-indonesia";
 
 registerLocaleDefaults({
   identityLocale: new IndonesiaIdentityLocale(),
@@ -17,6 +17,7 @@ registerLocaleDefaults({
   shiftSchedule: new IndonesiaShiftSchedule(),
   staffing: new IndonesiaStaffing(),
   edDemand: new IndonesiaEdDemand(),
+  inpatientDemand: new IndonesiaInpatientDemand(),
   stayOutcomes: new IndonesiaStayOutcomes(),
 });
 
@@ -30,6 +31,7 @@ export {
   getShiftSchedule, useShiftSchedule, resetShiftSchedule,
   getStaffing, useStaffing, resetStaffing,
   getEdDemand, useEdDemand, resetEdDemand,
+  getInpatientDemand, useInpatientDemand, resetInpatientDemand,
   getStayOutcomes, useStayOutcomes, resetStayOutcomes,
 } from "@deers-rock/core";
 

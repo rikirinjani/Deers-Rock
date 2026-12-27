@@ -20,6 +20,7 @@ export * from "./us-protocols.js";
 export * from "./us-shifts.js";
 export * from "./us-staffing.js";
 export * from "./us-ed-demand.js";
+export * from "./us-inpatient-demand.js";
 export * from "./us-stay-outcomes.js";
 
 // Billing

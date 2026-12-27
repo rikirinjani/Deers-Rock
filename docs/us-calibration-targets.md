@@ -12,7 +12,7 @@ Retrieved 2026-11-09 unless stated.
 | T-CAP-1 | Staffed beds, all US hospitals | 907,216 | 2024 AHA Annual Survey, all hospitals | AHA, Fast Facts on U.S. Hospitals, 2026 edition. https://www.aha.org/statistics/fast-facts-us-hospitals | C (context for bed count) |
 | T-CAP-2 | Admissions, all US hospitals | 35,658,583 | 2024, all hospitals | same | C |
 | T-CAP-3 | Number of US hospitals (community hospitals) | 6,100 (5,121) | 2024 | same | context |
-| T-CAP-4 | Staffed beds, community hospitals / admissions | 775,297 / 33,553,725 | 2024 | same | context |
+| T-CAP-4 | Staffed beds, community hospitals / admissions | 775,297 / 33,553,725 | 2024 | same | C (US admissions per staffed bed since 2026-12-27; context before) |
 | T-SEP-1 | Sepsis, in-hospital mortality (principal diagnosis) | 14.2 per 100 stays (13.0 without COVID-19) | 2022, all payers, all ages | HCUP Statistical Brief #306 addendum (June 2025), Figure 1. https://hcup-us.ahrq.gov/reports/statbriefs/sb306-overview-sepsis-2016-2022-addendum.pdf | V |
 | T-SEP-2 | Sepsis, mean length of stay (principal diagnosis) | 9.0 days (8.6 without COVID-19); adults 65+ 8.4; adults 18-64 10.0 | 2022 | same, Table 1 | V |
 | T-SEP-3 | Sepsis, mean total hospital cost per stay | $28,600 ($27,400 without COVID-19); adults 65+ $25,300; adults 18-64 $33,600 | 2022 dollars | same, Table 1 | V |
@@ -44,7 +44,7 @@ Retrieved 2026-11-09 unless stated.
 
 - **Sepsis length of stay:** the target is 9.0 days; the simulator draws 3-7 days (mean 4.8) for every diagnosis, so the flat draw cannot reach it (confirms the need for the step E length-of-stay seam).
 - **Sepsis in-hospital mortality:** target 14.2 %; the simulator's all-cause rate is 4.9 % pooled (per-diagnosis rates are too sparse to read at 130 discharges per run). M-A needs the tier-distribution measurement first.
-- **Beds:** the simulator has 131 beds (hospital-scale); T-CAP rows give national totals for context only and are not directly tunable.
+- **Beds:** the simulator has 131 beds (hospital-scale); T-CAP rows give national totals, not a target for one hospital. (Since 2026-12-27 their ratios per bed set the US ED and inpatient volume.)
 
 ## Result of the first DRG comparison (CMS Table 5 vs the simulator's `us-drg.ts`)
 
@@ -519,11 +519,34 @@ These replace the finance values of 2026-12-24 above; the two E1 values are unch
 
 Three separate causes. (1) Operations are keyed by our own IDs (`PROC-...`, list in `src/engine/surgery.ts`), and the ID is part of each surgery charge; with the IDs mapped back, the output is byte-identical to 2026-12-24. (2) The hip fracture protocol now orders the hip replacement under its own ID instead of the gallbladder operation's, so it is charged 15,000,000 instead of 12,000,000 IDR (US: 55,000 instead of 28,000 USD). Only the last finance run contains such orders (two). (3) A dialysis complication is picked with one random draw instead of a random sort, whose number of draws depended on the Node version; the later draws of the last finance run shift. All five values are now equal under Node 22.23.2 and Node 26.5.0; before this fix, finance 42/60/900 differed under Node 26.
 
-## Current reference values since 2026-12-27, after the billing fix (both countries, owner-accepted)
+## Current reference values (both countries, owner-accepted 2026-12-27)
 
-This is the current set. The earlier sections, and the US set accepted earlier the same day (next section), are history. SHA-256, first 16 characters, Node 22.23.2; each new value was obtained at least twice.
+This is the only current set; every other table of hashes in this file is history. SHA-256, first 16 characters, Node 22.23.2; each value was obtained at least twice.
 
-| Check | Before the billing fix | Current |
+| Check | Current |
+|---|---|
+| Indonesia, E1 `runner.ts 10 1000`, CSV | `285fee830a68758a` |
+| Indonesia, E1 summary | `d73745131ff6705c` |
+| Indonesia, finance golden 42/60/900 | `4536e5180a34df53` |
+| Indonesia, finance golden 7/40/1500 | `d5eeb3384691a296` |
+| Indonesia, finance golden 123/50/2000 | `06766b4290668641` |
+| US default (random disasters off), 7,200 ticks | `cdfdccd4a7d84474` |
+| US default (random disasters off), 14,400 ticks | `1753c498c74a63ed` |
+| US with `--random-disasters`, 7,200 ticks | `63a1d2edb3f577f9` |
+| US with `--random-disasters`, 14,400 ticks | `b641193292a30ec7` |
+
+US runs: `src/experiment/us-baseline.ts --seed 7 --patients 50`, the result as compact JSON without `wallSeconds`. The Indonesian values date from the billing fix (next section), the US values from the admission rate per bed ("US inpatient admissions scale with beds").
+
+### Known limits
+
+- **"Admitted" ED visits are never closed (open bug, both countries):** an ED visit marked "admitted" gets no bed and stays open for good, so that patient can never be admitted to a bed later. The records also stay in memory. In US runs at 131 beds, 371 to 412 such visits were open after 10 days.
+- The limits of the billing totals are in the next section.
+
+## Billing fix of 2026-12-27 (US values are history, replaced the same day)
+
+The US values in the last column were replaced the same day, because US admissions now scale with the number of beds and are fewer at 131 beds. The Indonesian values in it are still current.
+
+| Check | Before the billing fix | After the billing fix |
 |---|---|---|
 | E1 `runner.ts 10 1000`, CSV | `f98b38549741ea3e` | `285fee830a68758a` |
 | E1 summary | `27662330dc55a031` | `d73745131ff6705c` |
@@ -591,3 +614,90 @@ Descriptive only, nothing was tuned. US worlds, 14,400 ticks (10 days), 50 start
 - **Reading:** stays, admissions and occupancy rose in all six seeds; length of stay shows no clear change.
 - **Limits:** six seeds and few deaths (28 in 851 stays on, 8 in 665 off), so the death rates are rough. Occupancy includes the first days, while the hospital fills up. Length of stay counts closed stays only, so a 10-day run misses long stays.
 - **Deaths with disasters off are low:** 12.2 per 1,000 stays (mean of the seeds; 8 in 665 pooled is 12.0) against about 21 in HCUP 2023 (the 2.10 % derived from T-LOS-2, not matched to the simulated case mix). This is uncertain. One known cause is that suppressed HCUP death rates count as 0. A longer check is needed before any Medicare comparison.
+
+## US inpatient admissions scale with beds (US fix 4, 2026-12-27)
+
+**Before:** the engine admitted a batch with probability 0.0033 per minute, about 19 patients a day at any hospital size, in both countries.
+
+**What creates inpatient stays:** only `admissionHandler` (`src/engine/markov.ts`). An "admitted" ED visit gets no bed and no inpatient encounter; surgery, referrals, ambulance and appointments create none either. The rate therefore stands for all inpatient admissions together, and no second stream was added. Scenario runs (`state._demand`) have their own demand and are unchanged.
+
+**Design:** a new slot in the country pack, `IInpatientDemand.admissionBatchProbability(totalBeds, meanBatch)`.
+
+- **Indonesia:** 0.0033 at any size, as before.
+- **US:** T-CAP-4, 33,553,725 / 775,297 = 43.3 admissions per staffed bed per year; at 131 beds 15.5 a day, probability 0.0027 per minute.
+- **Mean batch:** 4. The engine admits 2, 4 or 6 patients with equal chance; the runs below gave 3.95.
+- **Kept:** batch logic, 85 % gate, surge factor, `DR_ADMISSION_PROB`, `DR_ADMISSION_RATE`, and the number and order of random draws.
+- **Not tuned to occupancy:** T-OCC-1 stays a validation target.
+
+**Why community hospitals:** the US length of stay and case mix come from HCUP, which covers community hospitals. All US hospitals (T-CAP-2 / T-CAP-1) would give 39.3 per bed per year, 14.1 a day at 131 beds. The ED and staffing rates do use the all-hospital bed count (T-CAP-1), so the denominators differ.
+
+### Bed scaling (seeds 30-32, 14,400 ticks, random disasters off)
+
+Mean and standard deviation between seeds. The smaller and larger hospitals are the default ward layout times 0.5 and 2; rounding gives 69 beds, not 65.
+
+| Measure | 69 before | 69 after | 131 before | 131 after | 262 before | 262 after |
+|---|---|---|---|---|---|---|
+| Admissions per day | 13.7 (1.0) | 8.4 (0.4) | 18.3 (0.6) | 14.3 (1.3) | 18.3 (0.6) | 29.9 (3.2) |
+| Admissions per bed per year | 72.3 (5.2) | 44.4 (2.1) | 51.1 (1.7) | 39.8 (3.6) | 25.5 (0.9) | 41.7 (4.5) |
+| Occupancy, whole run, % | 72.2 (2.1) | 41.2 (7.5) | 47.3 (2.3) | 36.2 (3.6) | 22.9 (1.4) | 35.8 (3.8) |
+| Occupancy, last 5 days, % | 83.5 (1.6) | 52.0 (9.5) | 59.3 (5.6) | 48.2 (3.9) | 28.4 (1.1) | 46.5 (4.4) |
+| Length of stay, closed stays, days | 4.01 (0.18) | 3.99 (0.23) | 4.06 (0.11) | 3.92 (0.19) | 3.87 (0.40) | 3.65 (0.27) |
+| Deaths / closed stays, pooled | 3 / 230 | 0 / 134 | 5 / 302 | 1 / 218 | 3 / 306 | 6 / 506 |
+
+- **Reading:** admissions per bed no longer depend on hospital size, within the noise of three seeds.
+- **Limits on admissions:** none after the change, at any size. At least 54 patients were available at every admission, and occupancy never reached the 85 % gate. Before the change the gate did hold back the 69-bed hospital, for about a third of the time.
+
+**Longer check with little noise:** 60 seeds, 15 days, only the admission, new-patient and discharge steps of the engine.
+
+| Beds | Admissions per day (standard error) | Expected | Occupancy, days 11 to 15, % |
+|---|---|---|---|
+| 69 | 8.3 (0.2) | 8.2 | 56 |
+| 131 | 15.9 (0.3) | 15.5 | 58 |
+| 262 | 31.5 (0.4) | 31.1 | 58 |
+
+### 131 beds, before and after (seeds 30-35, 14,400 ticks, random disasters off)
+
+Same measures as "Random disasters on against off"; the "before" column reproduces its "Off" column.
+
+| Measure | Before | After | After minus before |
+|---|---|---|---|
+| Closed stays | 110.8 (17.3) | 92.2 (24.6) | -18.7 (15.9) |
+| Admissions per day | 20.0 (1.9) | 17.0 (3.2) | -3.0 (1.7) |
+| Mean occupancy, % | 49.9 (4.6) | 42.1 (7.3) | -7.7 points (5.3) |
+| Occupancy, last 5 days, % | 65.2 (7.7) | 56.5 (9.6) | -8.7 points (3.7) |
+| Mean length of stay, days | 3.82 (0.33) | 3.77 (0.30) | -0.06 (0.11) |
+| Deaths per 1,000 stays | 12.2 (9.9) | 3.7 (5.9) | -8.5 (14.4) |
+
+- **Reading:** admissions and occupancy fell in all six seeds; length of stay shows no clear change.
+- **Admissions are above the expected 15.5** because these six seeds drew more batches than average (before: 20.0 against 19.0). The 60-seed check is close to the source.
+- **Deaths:** 8 in 665 stays before, 2 in 553 after. Too few to read as an effect.
+
+### Why occupancy stays below the national 75 % (T-OCC-1)
+
+From the 42 % measured above to 75 %, one step at a time:
+
+| Step | Occupancy, % |
+|---|---|
+| Measured, 10 days from an empty hospital | 42 |
+| Without the fill-up phase (admissions x 4.4 days drawn per stay) | 57 |
+| At the sourced rate instead of these seeds' higher one | 52 |
+| With the HCUP all-stay mean of 5.1 days (T-LOS-1) instead of 4.4 | 60 |
+| National figure | 75 |
+
+- **Fill-up phase:** about 15 points. It is an effect of the short run.
+- **Length of stay of closed stays:** 3.8 days in the table, but the stays drawn at admission average 4.4, because a 10-day run closes the short ones first. This makes the reported length of stay look short; it does not lower the occupancy, which counts every occupied bed.
+- **Shorter stays than HCUP:** about 8 points. The simulated case mix averages 4.4 days in these runs (4.8 in the 60-seed check) against 5.1.
+- **Differences between the sources:** about 15 points. 43.3 admissions per bed at 75 % occupancy needs 6.3 days per stay, more than the 5.1 in HCUP. The figures come from different surveys, years and hospital groups. No setting here can close this without leaving a source, so none was changed. The pre-pandemic occupancy, about 64 %, is much closer to 60 %.
+
+### Reference values
+
+Indonesian values, API, FHIR and SIRS output are unchanged. The four US values changed; the new ones are in "Current reference values", the ones before are in "Billing fix of 2026-12-27".
+
+**Cause:** fewer admissions. The fields that differ are the stays, deaths, occupied beds and discharges, the per-diagnosis tables, the claim sample and, at 7,200 ticks, the surviving ED encounters.
+
+### Limits
+
+- **Earlier US results** (case-mix fit, tier mix, death checks) were made at the old rate and were not repeated.
+- **Same rate for every size:** we hold no source for admissions per bed by hospital size.
+- **Surges come on top:** on 68 days a year the US calendar raises admissions by more than 30 %, which would put a full year about 7 % above the source. The calendar factors are themselves unsourced. The runs here end before the first such day (1 July).
+- **ED visits marked "admitted"** get no bed and are never closed; see the known limits under "Current reference values". Not fixed here.

@@ -5,7 +5,7 @@
  * registry: set before createWorld and reset afterwards, never mid-run.
  */
 import type {
-  IIdentityLocale, IReferralNetwork, ICaseMix, ICalendar, IFormulary, IProtocolSet, IShiftSchedule, IStaffing, IEdDemand, IStayOutcomes,
+  IIdentityLocale, IReferralNetwork, ICaseMix, ICalendar, IFormulary, IProtocolSet, IShiftSchedule, IStaffing, IEdDemand, IInpatientDemand, IStayOutcomes,
 } from "../contracts/index.js";
 import { createSlot } from "./slot.js";
 
@@ -54,6 +54,11 @@ export function getEdDemand(): IEdDemand { return edDemand.get(); }
 export function useEdDemand(value: IEdDemand): void { edDemand.use(value); }
 export function resetEdDemand(): void { edDemand.reset(); }
 
+const inpatientDemand = createSlot<IInpatientDemand>("inpatient demand");
+export function getInpatientDemand(): IInpatientDemand { return inpatientDemand.get(); }
+export function useInpatientDemand(value: IInpatientDemand): void { inpatientDemand.use(value); }
+export function resetInpatientDemand(): void { inpatientDemand.reset(); }
+
 const stayOutcomes = createSlot<IStayOutcomes>("stay outcomes");
 export function getStayOutcomes(): IStayOutcomes { return stayOutcomes.get(); }
 export function useStayOutcomes(value: IStayOutcomes): void { stayOutcomes.use(value); }
@@ -69,6 +74,7 @@ export interface LocaleDefaults {
   shiftSchedule: IShiftSchedule;
   staffing: IStaffing;
   edDemand: IEdDemand;
+  inpatientDemand: IInpatientDemand;
   stayOutcomes: IStayOutcomes;
 }
 
@@ -83,5 +89,6 @@ export function registerLocaleDefaults(defaults: LocaleDefaults): void {
   shiftSchedule.setDefault(defaults.shiftSchedule);
   staffing.setDefault(defaults.staffing);
   edDemand.setDefault(defaults.edDemand);
+  inpatientDemand.setDefault(defaults.inpatientDemand);
   stayOutcomes.setDefault(defaults.stayOutcomes);
 }
