@@ -1,5 +1,6 @@
 import type { World } from "./world.js";
 import { formatHospitalTime } from "./clock.js";
+import { morgueEncounterIds } from "./encounter-insights.js";
 
 export const RS_IDENTITY = {
   name: "RSD Rusa (Deer's Rock Hospital)",
@@ -235,6 +236,24 @@ function getAgeGroup(age: number): string {
   return "65+ thn";
 }
 
+/**
+ * All closed inpatient stays of the run and how many of them ended in death, both from the same set: the outcome
+ * records, which are never pruned (one per closed encounter; only bed stays have an "ENC-" ID). Closed stays in memory
+ * without a record are added, which covers a state whose records are missing (e.g. a snapshot without them). Stays
+ * pruned before such a snapshot was saved are not counted, and neither are their deaths.
+ */
+function closedInpatientStays(s: World["state"]): { stays: number; deaths: number } {
+  const died = new Map<string, boolean>();
+  for (const r of s._outcomeRecords ?? []) {
+    if (r.encounterId.startsWith("ENC-")) died.set(r.encounterId, r.outcome === "deceased");
+  }
+  const morgueIds = morgueEncounterIds(s);
+  for (const e of s.encounters.values()) {
+    if (e.type === "inpatient" && e.status === "discharged" && !died.has(e.id)) died.set(e.id, morgueIds.has(e.id));
+  }
+  return { stays: died.size, deaths: [...died.values()].filter(Boolean).length };
+}
+
 export function generateSirsReport(world: World): SirsReportBundle {
   const s = world.state;
   const patients = Array.from(s.patients.values());
@@ -348,7 +367,9 @@ export function generateSirsReport(world: World): SirsReportBundle {
         return s + (endMs - e.startTime);
       }, 0) / dischargedInpatientRI.length / 86400000 * 1000) / 1000
     : 0;
-  const bedTurnoverRatio = bedsArr.length > 0 ? Math.round((dischargedInpatientRI.length / bedsArr.length) * 100) / 100 : 0;
+  const closedStays = closedInpatientStays(s);
+  // Closed inpatient stays per bed since the start of the run (RL3 and RL8); ED and clinic visits use no bed.
+  const bedTurnoverRatio = bedsArr.length > 0 ? Math.round((closedStays.stays / bedsArr.length) * 100) / 100 : 0;
 
   const rl3: RL3Form = {
     totalBeds: bedsArr.length,
@@ -370,13 +391,13 @@ export function generateSirsReport(world: World): SirsReportBundle {
     ? Math.round((totalInpatientMs / dischargedInpatient.length) / 86400000 * 1000) / 1000
     : 0;
   const bOR = bedsArr.length > 0 ? Math.round((((bedsArr.length - availableBeds) / bedsArr.length) * 100) * 100) / 100 : 0;
-  const deaths = s.morgue.length;
-  const netDeaths = dischargedInpatient.length > 0
-    ? Math.round((deaths / (dischargedInpatient.length + deaths)) * 10000) / 100
+  // Deaths per 100 closed inpatient stays; RL4a, RL7 and RL8 share it. A patient who dies also gets a closed stay
+  // (dischargeScheduledPatients), so the deaths are already in the denominator.
+  const grossDeaths = closedStays.stays > 0
+    ? Math.round((closedStays.deaths / closedStays.stays) * 10000) / 100
     : 0;
-  const grossDeaths = (dischargedInpatient.length + deaths) > 0
-    ? Math.round((deaths / (dischargedInpatient.length + deaths)) * 10000) / 100
-    : 0;
+  // The 48-hour rule of the net rate is not applied, so it equals the gross rate.
+  const netDeaths = grossDeaths;
 
   const dischargeByGender: { male: number; female: number } = { male: 0, female: 0 };
   const dischargeByAgeGroup: Record<string, number> = {};
@@ -554,11 +575,10 @@ export function generateSirsReport(world: World): SirsReportBundle {
     if (m.gender === "male") deathByGender.male++;
     else deathByGender.female++;
   }
-  const allDischarges = dischargedEncs.length + s.morgue.length;
   const rl7: RL7Form = {
     totalDeaths: s.morgue.length,
-    netDeathRate: allDischarges > 0 ? Math.round((s.morgue.length / allDischarges) * 10000) / 100 : 0,
-    grossDeathRate: allDischarges > 0 ? Math.round((s.morgue.length / (dischargedEncs.length + s.morgue.length)) * 10000) / 100 : 0,
+    netDeathRate: netDeaths,
+    grossDeathRate: grossDeaths,
     deathByDiagnosis: Object.fromEntries(Object.entries(deathByDx).sort((a, b) => b[1] - a[1])),
     deathByAgeGroup: deathByAgeGrp,
     deathByGender,
@@ -571,12 +591,11 @@ export function generateSirsReport(world: World): SirsReportBundle {
     ? Math.round((s._ipc.cases.length / encounters.length) * 10000) / 100
     : 0;
   const handHygiene = s._ipc ? Math.round(s._ipc.handHygieneCompliance * 10000) / 100 : 0;
-  const bTO = bedsArr.length > 0 ? Math.round((dischargedEncs.length / bedsArr.length) * 100) / 100 : 0;
 
   const rl8: RL8Form = {
     bOR: rl4a.bedOccupancyRate,
     aLOS: avgLosDays,
-    bTO,
+    bTO: bedTurnoverRatio,
     nDR: netDeaths,
     gDR: grossDeaths,
     infectionRate,

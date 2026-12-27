@@ -109,10 +109,11 @@ export function morgueEncounterIds(state: HospitalState): Set<string> {
 /**
  * Outcome mapping (engine truth, in precedence order; Oracle F2/F7):
  *  1. undefined — encounter not closed yet: an outcome only exists when
- *     `status !== "active" && endTime !== null`. (ED-admitted encounters
- *     carry an endTime while status stays "active" — the ED episode ends but
- *     the admission continues — so they correctly have NO outcome yet. The
- *     same guard governs lengthOfStay(+Days), keeping key presence aligned.)
+ *     `status !== "active" && endTime !== null`. (ED visits
+ *     marked "admitted" are closed like any other. Only snapshots saved before
+ *     2026-12-27 can hold one with an endTime and status "active"; it has NO
+ *     outcome. The same guard governs lengthOfStay(+Days), keeping key
+ *     presence aligned.)
  *  2. "meninggal" — a MorgueRecord exists whose encounterId matches this
  *     encounter (markov.ts dischargeScheduledPatients records deaths this
  *     way; the morgue is append-only, never pruned → stable signal).
@@ -220,8 +221,8 @@ export function deriveReadmission(state: HospitalState, enc: Encounter): boolean
  * exactly when `status !== "active" && endTime !== null`. When not
  * applicable the keys are ABSENT (never null) — JSON.stringify drops
  * undefined-valued keys, and consumers should test key presence, not
- * null-ness. Fixes ED-admitted encounters (endTime set, status "active")
- * showing LOS but no outcome, and vice versa.
+ * null-ness. Keeps an encounter with endTime set but status "active" (ED visits
+ * in snapshots saved before 2026-12-27) from showing LOS without an outcome.
  */
 export function deriveLengthOfStay(enc: Encounter): { lengthOfStay?: number; lengthOfStayDays?: number } {
   if (enc.status === "active" || enc.endTime === null) return {};

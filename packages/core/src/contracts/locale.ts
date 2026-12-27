@@ -205,8 +205,9 @@ export interface IEdDemand {
 
 /**
  * Inpatient demand (Epic X, US fix 4): how often the engine admits a batch of patients to beds in a hospital of a
- * given bed count. This is the only path that creates inpatient stays (an "admitted" ED visit gets no bed and no
- * inpatient encounter), so the rate stands for all inpatient admissions together. Scenario demand does not use it.
+ * given bed count. This is the only path that creates inpatient stays (an "admitted" ED visit is closed
+ * like any other and creates no stay), so the rate stands for all inpatient admissions together. Scenario demand does not
+ * use it.
  */
 export interface IInpatientDemand {
   config: ILocaleConfig;
