@@ -4,7 +4,7 @@
  * patient generator's built-in Indonesian lists stay authoritative.
  */
 import type {
-  IIdentityLocale, IReferralNetwork, ICaseMix, ICalendar, IFormulary, IProtocolSet, IShiftSchedule, IStaffing, IEdDemand, IStayOutcomes,
+  IIdentityLocale, IReferralNetwork, ICaseMix, ICalendar, IFormulary, IProtocolSet, IShiftSchedule, IStaffing, IEdDemand, IInpatientDemand, IStayOutcomes,
   CalendarDate, CalendarEvent, DrugEntry, ClinicalAction, RosterPattern, ShiftSlot, Shift, AgentRole, Gender, Identity, ReferralFacility,
 } from "@deers-rock/core/contracts";
 import { ICD10_DIAGNOSES, dengueAgeFactor, ageFromBirthDate } from "@deers-rock/core";
@@ -153,4 +153,10 @@ export class IndonesiaStayOutcomes implements IStayOutcomes {
 export class IndonesiaEdDemand implements IEdDemand {
   config = { countryCode: "ID", displayName: "Indonesia" };
   arrivalIntervalTicks(_totalBeds: number): number { return 3; }
+}
+
+/** Original fixed admission rate, regardless of hospital size (0.0033 x mean batch 4 = about 19 admissions a day). */
+export class IndonesiaInpatientDemand implements IInpatientDemand {
+  config = { countryCode: "ID", displayName: "Indonesia" };
+  admissionBatchProbability(_totalBeds: number, _meanBatch: number): number { return 0.0033; }
 }

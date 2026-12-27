@@ -1,5 +1,5 @@
 /**
- * Epic X M10.6: the counters and the 15 registry slots are module state in
+ * Epic X M10.6: the counters and the 16 registry slots are module state in
  * packages/core. They must exist once, whichever import path is used (the engine,
  * core itself, a country pack); a second copy would give a wrong country or
  * reused IDs without any error.
@@ -23,7 +23,7 @@ import * as icdPool from "../src/patient/icd-pool.js";
 import { configureCountry } from "../src/locale/configure-country.js";
 import { assignDrg, validateIcdCode } from "../src/engine/ai-coder.js";
 
-const LOCALE_SLOTS = ["IdentityLocale", "ReferralNetwork", "CaseMix", "Calendar", "Formulary", "ProtocolSet", "ShiftSchedule", "Staffing", "EdDemand", "StayOutcomes"];
+const LOCALE_SLOTS = ["IdentityLocale", "ReferralNetwork", "CaseMix", "Calendar", "Formulary", "ProtocolSet", "ShiftSchedule", "Staffing", "EdDemand", "InpatientDemand", "StayOutcomes"];
 const BILLING_SLOTS = ["ClaimLifecycle", "ChargePolicy", "PayerAssigner", "PriceBook", "CaseTariff"];
 const SLOTS = [...LOCALE_SLOTS, ...BILLING_SLOTS];
 
@@ -184,7 +184,7 @@ describe("core state exists once (plain node, emitted JavaScript)", () => {
       console.log(JSON.stringify(out));
     `);
     const out = execFileSync(process.execPath, ["check.js"], { cwd: dir, encoding: "utf-8" });
-    expect(JSON.parse(out)).toEqual({ ID: 15, US: 15, fromPack: 15, changed: 15, restored: 15, counters: true });
+    expect(JSON.parse(out)).toEqual({ ID: 16, US: 16, fromPack: 16, changed: 16, restored: 16, counters: true });
   });
 });
 

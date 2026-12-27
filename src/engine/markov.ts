@@ -17,7 +17,7 @@ import { registerBody } from "./kamar-jenazah.js";
 import { driftVitals } from "./vitals-model.js";
 import { assignIllness, stepIllness, targetFor, updateWatch, sustainedFlags } from "./clinical-vitals.js";
 import { isClinicalVitalsEnabled } from "./config.js";
-import { getStayOutcomes } from "../locale/registry.js";
+import { getInpatientDemand, getStayOutcomes } from "../locale/registry.js";
 import { scenarioDemandStep } from "./scenario-demand.js";
 
 /**
@@ -146,6 +146,14 @@ export function specialtyWardFor(patient: Patient): string | undefined {
   return sp ? SPECIALTY_TO_WARD[sp] : undefined;
 }
 
+/** Default total scale of an admission batch (DR_ADMISSION_RATE overrides it). */
+const DEFAULT_ADMISSION_RATE = 2.0;
+/**
+ * Mean patients per admission batch with default settings: a uniform draw of 1-3 (mean 2) times DEFAULT_ADMISSION_RATE.
+ * Deliberately without DR_ADMISSION_RATE and _admissionMultiplier, so both still scale the number of admissions.
+ */
+export const MEAN_ADMISSION_BATCH = 2 * DEFAULT_ADMISSION_RATE;
+
 export function admissionHandler(state: HospitalState, clock: Clock, queue: EventQueue): HospitalState {
   // Epic XII 12.1: scenario path only. Without state._demand this line does nothing and the default path below is unchanged.
   if (state._demand) return scenarioDemandStep(state, clock, queue);
@@ -159,14 +167,15 @@ export function admissionHandler(state: HospitalState, clock: Clock, queue: Even
     return state;
   }
   // clinical-v2 (V4): inpatient arrivals are a per-minute Bernoulli process instead of "at least one
-  // admission every tick", which pinned occupancy near 100%. 0.0033 x mean batch 4 = ~19 admissions/day,
+  // admission every tick", which pinned occupancy near 100%. The base probability comes from the locale's
+  // inpatient demand seam. Indonesian default: 0.0033 at any size; x mean batch 4 = ~19 admissions/day,
   // i.e. ~70% occupancy for 131 beds at a 4.8 d stay (Kemenkes example BOR 70%).
   // Surges scale the arrival probability by the surge multiplier instead of bypassing the gate: the bypass
   // admitted every minute on 11-17% of ticks and produced ~30 admissions/day (BOR ~90%).
   // DR_ADMISSION_PROB overrides the base probability; DR_ADMISSION_PROB=1 restores the old always-admit behaviour.
   {
     const envProb = process.env.DR_ADMISSION_PROB;
-    const base = envProb !== undefined && envProb !== "" && Number.isFinite(Number(envProb)) ? Number(envProb) : 0.0033;
+    const base = envProb !== undefined && envProb !== "" && Number.isFinite(Number(envProb)) ? Number(envProb) : getInpatientDemand().admissionBatchProbability(state.beds.size, MEAN_ADMISSION_BATCH);
     const surgeFactor = surge ? Math.max(1, eventCtx.totalMultiplier, scenarioEff.surgeMultiplier) : 1;
     const p = Math.min(1, base * surgeFactor);
     if (p < 1 && clock.rng() >= p) return state;
@@ -205,7 +214,7 @@ export function admissionHandler(state: HospitalState, clock: Clock, queue: Even
   // beds are available) and the total scales with DR_ADMISSION_RATE (default 2.0)
   // so occupancy reaches meaningful levels. Unset/invalid env falls back to 2.0.
   const baseAdmit = Math.floor(clock.rng() * 3) + 1; // min 1 admission per tick when beds available
-  const admissionRate = Number(process.env.DR_ADMISSION_RATE) || 2.0;
+  const admissionRate = Number(process.env.DR_ADMISSION_RATE) || DEFAULT_ADMISSION_RATE;
   const scaledAdmit = Math.floor(baseAdmit * state._admissionMultiplier * admissionRate);
   const toAdmit = Math.min(availableBeds.length, Math.max(1, scaledAdmit));
   let newBeds = new Map(state.beds);

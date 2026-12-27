@@ -9,7 +9,7 @@ It implements the contracts of `@deers-rock/core/contracts` and imports only `@d
 ```ts
 import { useUSLocale, useUSAdapter } from "@deers-rock/adapter-us";
 
-useUSLocale();   // 10 locale slots
+useUSLocale();   // 11 locale slots
 useUSAdapter();  // 5 billing slots
 ```
 
