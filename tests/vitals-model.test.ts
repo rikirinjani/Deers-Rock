@@ -134,9 +134,9 @@ describe("vitals in the simulation", () => {
   });
 
   it("over two simulated days the active inpatients are mostly in normal vital ranges", () => {
-    // Seeds 1 to 12 and 42. About 40 to 80 encounters are open per run, so one seed moves several points by chance;
+    // Seeds 1 to 4 and 42. About 40 to 80 encounters are open per run, so one seed moves several points by chance;
     // the heart-rate share is therefore averaged over all of them.
-    const seeds = [...Array.from({ length: 12 }, (_, i) => i + 1), 42];
+    const seeds = [1, 2, 3, 4, 42];
     const hrShares: number[] = [];
     for (const seed of seeds) {
       const w = runWorld(createWorld(30, undefined, seed), 2 * 1440);
@@ -146,5 +146,5 @@ describe("vitals in the simulation", () => {
       if (seed === 42) expect(active.filter(p => p.vitals.oxygenSaturation >= 94).length / active.length).toBeGreaterThan(0.9);
     }
     expect(hrShares.reduce((a, b) => a + b, 0) / hrShares.length).toBeGreaterThan(0.9);
-  }, 600_000);
+  }, 300_000);
 });

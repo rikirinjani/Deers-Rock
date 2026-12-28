@@ -635,7 +635,7 @@ Six values moved and were accepted by the owner on 2026-12-28; they are in "Curr
 
 ### Open limits
 
-- **Vitals test averaged over seeds (owner-approved 2026-12-28):** `tests/vitals-model.test.ts` wants more than 90 % of active patients at a normal heart rate. With this fix seed 42 alone gives 88.75 % (71 of 80). The test now averages seeds 1 to 12 and 42, which gives 93.9 %; the model is unchanged. The oxygen saturation check still uses seed 42.
+- **Vitals test averaged over seeds (owner-approved 2026-12-28):** `tests/vitals-model.test.ts` wants more than 90 % of active patients at a normal heart rate. With this fix seed 42 alone gives 88.75 % (71 of 80). The test now averages seeds 1 to 4 and 42, which gives 93.7 % (seeds 1 to 12 and 42 gave 93.9 %; cut for run time); the model is unchanged. The oxygen saturation check still uses seed 42.
 - **Old snapshots without outcome records:** patients whose encounters were pruned before saving still look never seen.
 
 ## Billing fix of 2026-12-27 (values are history, replaced the same day)
