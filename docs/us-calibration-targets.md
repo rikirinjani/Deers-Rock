@@ -519,7 +519,7 @@ These replace the finance values of 2026-12-24 above; the two E1 values are unch
 
 Three separate causes. (1) Operations are keyed by our own IDs (`PROC-...`, list in `src/engine/surgery.ts`), and the ID is part of each surgery charge; with the IDs mapped back, the output is byte-identical to 2026-12-24. (2) The hip fracture protocol now orders the hip replacement under its own ID instead of the gallbladder operation's, so it is charged 15,000,000 instead of 12,000,000 IDR (US: 55,000 instead of 28,000 USD). Only the last finance run contains such orders (two). (3) A dialysis complication is picked with one random draw instead of a random sort, whose number of draws depended on the Node version; the later draws of the last finance run shift. All five values are now equal under Node 22.23.2 and Node 26.5.0; before this fix, finance 42/60/900 differed under Node 26.
 
-## Current reference values (both countries, owner-accepted 2026-12-27)
+## Current reference values (both countries, owner-accepted 2026-12-28)
 
 This is the only current set; every other table of hashes in this file is history. SHA-256, first 16 characters, Node 22.23.2; each value was obtained at least twice.
 
@@ -528,14 +528,14 @@ This is the only current set; every other table of hashes in this file is histor
 | Indonesia, E1 `runner.ts 10 1000`, CSV | `1a246b56f52c2831` |
 | Indonesia, E1 summary | `0e17da3ac8eb3c0f` |
 | Indonesia, finance golden 42/60/900 | `019ebbcb4decaa5d` |
-| Indonesia, finance golden 7/40/1500 | `af89647f13176424` |
-| Indonesia, finance golden 123/50/2000 | `0ff074d3e472defc` |
-| US default (random disasters off), 7,200 ticks | `a20b49bf61007f99` |
-| US default (random disasters off), 14,400 ticks | `48689f003824305d` |
-| US with `--random-disasters`, 7,200 ticks | `98ccb02660599075` |
-| US with `--random-disasters`, 14,400 ticks | `42c752c10d1dd4b8` |
+| Indonesia, finance golden 7/40/1500 | `741e505d06f11f2b` |
+| Indonesia, finance golden 123/50/2000 | `2f8716a779d2f489` |
+| US default (random disasters off), 7,200 ticks | `5697282273ec29a7` |
+| US default (random disasters off), 14,400 ticks | `adec461cee046b2a` |
+| US with `--random-disasters`, 7,200 ticks | `1b67de01385f2dd1` |
+| US with `--random-disasters`, 14,400 ticks | `e1080944117172b4` |
 
-US runs: `src/experiment/us-baseline.ts --seed 7 --patients 50`, the result as compact JSON without `wallSeconds`. All nine date from the closing of "admitted" ED visits (next section), which replaced the earlier values of the same day.
+US runs: `src/experiment/us-baseline.ts --seed 7 --patients 50`, the result as compact JSON without `wallSeconds`. The three unchanged values date from the closing of "admitted" ED visits (2026-12-27); the other six from "Admission order no longer depends on the encounter limit" (2026-12-28).
 
 ### Known limits
 
@@ -575,7 +575,7 @@ US runs: `src/experiment/us-baseline.ts --seed 7 --patients 50`, the result as c
 - **Late charges:** charges that arrive after the claim is filed are not billed. This rose from Rp 0.19 bn to 2.3 bn per run, and in the US from $0.67 m to $0.94 m.
 - **Missing administration fees:** an ED visit that closes between two billing passes (every 5 minutes) gets no administration fee. This rose from 214 to 870 visits per run in Indonesia and from 44 to 127 in the US, because "admitted" visits can now close that fast too.
 - **Old snapshots:** visits that were already stuck when a snapshot was saved stay stuck after it is loaded.
-- **Repeat admissions depend on the 500-encounter limit:** a patient whose encounters are all pruned looks as if they were never discharged and goes back to the front of the admission queue. Repeat admissions went from 10 to 34 % in Indonesia and from 37 to 28 % in the US. This is not a readmission model.
+- **Repeat admissions depend on the 500-encounter limit:** a patient whose encounters are all pruned looks as if they were never discharged and goes back to the front of the admission queue. Repeat admissions went from 10 to 34 % in Indonesia and from 37 to 28 % in the US. This is not a readmission model. Changed afterwards; see "Admission order no longer depends on the encounter limit".
 - **SIRS bed turnover and gross death rate (corrected 2026-12-27):** RL3, RL4a, RL7 and RL8 now count closed inpatient stays only and each death once, taken from the outcome records, which are never pruned. Without those records (a snapshot that lacks them) the report counts the closed stays still in memory and only their deaths; older stays are missing.
 - **SIRS figures that are still wrong or unclear:** the net death rate ignores the 48-hour rule and equals the gross rate; `deathAfter48Hours` compares minutes since the start of the run with 48; the death rates are in percent, and whether they should be per 1,000 is open; the infection rate divides by all encounters in memory; discharges, inpatient days and length of stay in RL3, RL4a and RL8 cover only the stays still in memory.
 
@@ -592,6 +592,51 @@ US runs: `src/experiment/us-baseline.ts --seed 7 --patients 50`, the result as c
 | US default (random disasters off), 14,400 ticks | `1753c498c74a63ed` | `48689f003824305d` |
 | US with `--random-disasters`, 7,200 ticks | `63a1d2edb3f577f9` | `98ccb02660599075` |
 | US with `--random-disasters`, 14,400 ticks | `b641193292a30ec7` | `42c752c10d1dd4b8` |
+
+## Admission order no longer depends on the encounter limit (2026-12-28)
+
+**Cause:** the admission queue puts never-seen patients first, then the one seen longest ago. It read only the encounters still in memory, and `cleanup.ts` keeps 500. A patient whose encounters were all pruned looked never seen and went back to the front.
+
+**Fix:** pruned encounters are now read from the outcome records (`lastEncounterEndTicks`, `src/engine/markov.ts`). There is one record per closed encounter of any type, with patient and closing tick, and they are saved in snapshots. A state without records uses the encounters in memory. No new draws; `scenarioDemandStep` has its own first-come queue and is unchanged.
+
+### Before and after
+
+14,400 ticks (10 days), 131 beds, 50 starting patients, US with random disasters off. Indonesia seeds 30-32, US seeds 30-35. "Before" is `a6f2479`.
+
+| Measure | Indonesia before | Indonesia after | US before | US after |
+|---|---|---|---|---|
+| Repeat admissions (earlier bed stay), % | 34.2 | 0 | 27.7 | 0 |
+| Admissions per day | 22.1 | 22.9 | 16.9 | 16.9 |
+| Occupancy, whole run, % | 64.5 | 65.1 | 42.4 | 43.0 |
+| Length of stay, days | 4.78 | 4.79 | 3.75 | 3.81 |
+| Deaths / closed stays, pooled | 20 / 350 | 13 / 354 | 4 / 532 | 3 / 506 |
+
+In the seed 30 runs, the share of admitted patients with any earlier visit or stay fell from 89 to 0 % (Indonesia) and from 78 to 0 % (US).
+
+### What this means
+
+The rule is unchanged, but it now holds for the whole run: any closed ED or clinic visit puts a patient behind everyone never seen. New patients arrive faster than beds fill, so in these runs nobody with an earlier visit or stay was admitted. The old readmissions came from the memory limit, not from a model. A readmission model, or an inpatient-only rule, is a separate decision.
+
+### Reference values
+
+Six values moved and were accepted by the owner on 2026-12-28; they are in "Current reference values".
+
+| Check | Before (history) | After |
+|---|---|---|
+| Indonesia, E1 `runner.ts 10 1000`, CSV | `1a246b56f52c2831` | same |
+| Indonesia, E1 summary | `0e17da3ac8eb3c0f` | same |
+| Indonesia, finance golden 42/60/900 | `019ebbcb4decaa5d` | same |
+| Indonesia, finance golden 7/40/1500 | `af89647f13176424` | `741e505d06f11f2b` |
+| Indonesia, finance golden 123/50/2000 | `0ff074d3e472defc` | `2f8716a779d2f489` |
+| US default (random disasters off), 7,200 ticks | `a20b49bf61007f99` | `5697282273ec29a7` |
+| US default (random disasters off), 14,400 ticks | `48689f003824305d` | `adec461cee046b2a` |
+| US with `--random-disasters`, 7,200 ticks | `98ccb02660599075` | `1b67de01385f2dd1` |
+| US with `--random-disasters`, 14,400 ticks | `42c752c10d1dd4b8` | `e1080944117172b4` |
+
+### Open limits
+
+- **Vitals test averaged over seeds (owner-approved 2026-12-28):** `tests/vitals-model.test.ts` wants more than 90 % of active patients at a normal heart rate. With this fix seed 42 alone gives 88.75 % (71 of 80). The test now averages seeds 1 to 12 and 42, which gives 93.9 %; the model is unchanged. The oxygen saturation check still uses seed 42.
+- **Old snapshots without outcome records:** patients whose encounters were pruned before saving still look never seen.
 
 ## Billing fix of 2026-12-27 (values are history, replaced the same day)
 

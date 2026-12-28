@@ -199,13 +199,11 @@ export function admissionHandler(state: HospitalState, clock: Clock, queue: Even
       .map(p => p.id)
   );
 
+  // Never seen first, then the longest ago.
+  const lastEnd = lastEncounterEndTicks(state);
   const admitablePatients = Array.from(state.patients.values())
     .filter(p => !activePatientIds.has(p.id) && !deceasedIds.has(p.id))
-    .sort((a, b) => {
-      const la = getLastDischargeTick(state, a.id);
-      const lb = getLastDischargeTick(state, b.id);
-      return la - lb;
-    });
+    .sort((a, b) => (lastEnd.get(a.id) ?? 0) - (lastEnd.get(b.id) ?? 0));
 
   if (admitablePatients.length === 0) return state;
 
@@ -392,13 +390,22 @@ export function vitalsUpdateHandler(state: HospitalState, clock: Clock, _queue: 
   return encounters === state.encounters ? { ...state, patients: newPatients } : { ...state, patients: newPatients, encounters };
 }
 
-function getLastDischargeTick(state: HospitalState, patientId: string): number {
-  let last = 0;
+/**
+ * Tick at which each patient's latest closed encounter ended; no entry means the patient never had one. Encounters
+ * still in memory are read directly. cleanup.ts prunes old closed ones, so those are taken from the outcome records
+ * (one per closed encounter, never pruned, written on the tick it closed). The admission order therefore does not
+ * depend on how many encounters are kept. A state without records falls back to the encounters in memory.
+ */
+export function lastEncounterEndTicks(state: HospitalState): Map<string, number> {
+  const last = new Map<string, number>();
+  const note = (patientId: string, tick: number) => {
+    if (tick > (last.get(patientId) ?? 0)) last.set(patientId, tick);
+  };
+  for (const r of state._outcomeRecords ?? []) {
+    if (!state.encounters.has(r.encounterId)) note(r.patientId, r.dischargeTick);
+  }
   for (const e of state.encounters.values()) {
-    if (e.patientId === patientId && e.endTime !== null) {
-      const tick = Math.floor(e.endTime / 60000);
-      if (tick > last) last = tick;
-    }
+    if (e.endTime !== null) note(e.patientId, Math.floor(e.endTime / 60000));
   }
   return last;
 }
