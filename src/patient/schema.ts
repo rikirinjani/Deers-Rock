@@ -164,6 +164,11 @@ export interface Encounter {
   claimFiledAt?: number;
   /** Hospital time (ms) at which the patient's share of that claim was collected. Written by the cashier. */
   patientShareCollectedAt?: number;
+  /**
+   * Set on a visit that is one session of a planned course (radiotherapy.ts). Such a visit is created closed, is
+   * billed per session, gets no administration fee, and is not an outcome or a reason to delay an admission.
+   */
+  sessionOf?: "radiotherapy";
 }
 
 export interface Bed {

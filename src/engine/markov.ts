@@ -395,6 +395,7 @@ export function vitalsUpdateHandler(state: HospitalState, clock: Clock, _queue: 
  * still in memory are read directly. cleanup.ts prunes old closed ones, so those are taken from the outcome records
  * (one per closed encounter, never pruned, written on the tick it closed). The admission order therefore does not
  * depend on how many encounters are kept. A state without records falls back to the encounters in memory.
+ * Sessions of a planned course (radiotherapy) do not count: they would push the patient back in the queue every day.
  */
 export function lastEncounterEndTicks(state: HospitalState): Map<string, number> {
   const last = new Map<string, number>();
@@ -405,7 +406,7 @@ export function lastEncounterEndTicks(state: HospitalState): Map<string, number>
     if (!state.encounters.has(r.encounterId)) note(r.patientId, r.dischargeTick);
   }
   for (const e of state.encounters.values()) {
-    if (e.endTime !== null) note(e.patientId, Math.floor(e.endTime / 60000));
+    if (e.endTime !== null && e.sessionOf === undefined) note(e.patientId, Math.floor(e.endTime / 60000));
   }
   return last;
 }

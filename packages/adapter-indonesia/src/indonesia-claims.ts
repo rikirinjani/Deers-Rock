@@ -72,7 +72,7 @@ export class IndonesiaClaimLifecycle implements IClaimLifecycle {
 
   rngDrawsPerBuild(ctx: ClaimContext): number {
     if (ctx.payerType === "Jasa Raharja") return 1; // SEP number
-    if (isCbgPayer(ctx.payerType)) return this.cbgEntry(ctx) ? 1 : 0;
+    if (isCbgPayer(ctx.payerType)) return ctx.perSession || this.cbgEntry(ctx) ? 1 : 0;
     return 0;
   }
 
@@ -88,7 +88,12 @@ export class IndonesiaClaimLifecycle implements IClaimLifecycle {
     let deferredDenial: DenialCode | null = null;
     let tierIndex: number | undefined;
 
-    if (isCbgPayer(payer)) {
+    if (isCbgPayer(payer) && ctx.perSession) {
+      // One session of a course is paid at its session price; the case tariff would pay a whole stay every day.
+      coveredAmount = total;
+      patientResponsibility = 0;
+      payerReference = sep();
+    } else if (isCbgPayer(payer)) {
       // All-inclusive tariff per INA-CBG (wave 1: same path for Ketenagakerjaan).
       const cbg = this.cbgEntry(ctx);
       if (cbg) {
@@ -140,7 +145,7 @@ export class IndonesiaClaimLifecycle implements IClaimLifecycle {
     const chartPrimary = dx.find(d => d.type === "primary") ?? dx[0];
     const chartHasTariff = chartPrimary ? lookupCbgTariff(chartPrimary.code) !== undefined : false;
     const chartDxHasTariff = dx.some(d => lookupCbgTariff(d.code) !== undefined);
-    if (ctx.existingDenialCode === "mismatched_icd_cbg" || (chartHasTariff === false && chartDxHasTariff === false)) {
+    if (ctx.existingDenialCode === "mismatched_icd_cbg" || (!ctx.perSession && chartHasTariff === false && chartDxHasTariff === false)) {
       return "invalid_principal_dx";
     }
     if (ctx.billedProcedureChargeCount > 0 && ctx.chartProcedureCount === 0) return "procedure_not_documented";

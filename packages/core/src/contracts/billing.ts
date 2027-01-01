@@ -138,6 +138,8 @@ export interface ClaimContext {
   /** Number of billed procedure-type charges (surgery, dialysis, radiotherapy). */
   billedProcedureChargeCount: number;
   chartCoded: boolean;
+  /** The visit is one session of a planned course (radiotherapy): priced per session, not per case. */
+  perSession?: boolean;
   /** Encounter duration in sim-minutes (ticks), for per-diem caps; 0 if unknown. */
   encounterDurationTicks: number;
   /** Denial already attached to the claim (e.g. deferred at creation), else null. */

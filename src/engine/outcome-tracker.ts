@@ -101,7 +101,7 @@ export function computePerformanceStats(state: HospitalState): DiagnosisPerforma
 
 export function outcomeHandler(state: HospitalState, clock: Clock, queue: EventQueue): HospitalState {
   const discharges = Array.from(state.encounters.values())
-    .filter(e => e.status === "discharged" && !(state._outcomeRecords || []).some(r => r.encounterId === e.id));
+    .filter(e => e.status === "discharged" && e.sessionOf === undefined && !(state._outcomeRecords || []).some(r => r.encounterId === e.id));
 
   let s = state;
   for (const enc of discharges) {

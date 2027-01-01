@@ -15,6 +15,9 @@ const JR_TICK_CAP = 30 * 24 * 60; // 30-day Jasa Raharja treatment cap (in ticks
 /** ADR-015 D2: one sim-day = 1440 ticks (1 tick = 1 sim-minute). */
 const TICKS_PER_SIM_DAY = 1440;
 
+/** Longest a claim waits for an encounter's open orders (1 sim-day after it ended). */
+const CLAIM_ORDER_WAIT_TICKS = 1440;
+
 /**
  * Assign payer at encounter start (ADR-015 D5). Epic X M10.2: the rules live in
  * the active IPayerAssigner (Indonesia by default); at most ONE rng draw, taken
@@ -49,9 +52,15 @@ export function billingHandler(state: HospitalState, clock: Clock, _queue: Event
   const newClaims = new Map(state.insuranceClaims);
   const billedAdmin = new Set(Array.from(newCharges.values()).filter(c => c.category === "administration").map(c => c.encounterId));
 
-  // Admin tariff: once per encounter (both inpatient and outpatient)
+  // Admin tariff: once per encounter (both inpatient and outpatient). A short
+  // visit can open and close between two passes, so a discharged encounter with
+  // no claim yet is charged too; one that already filed never is (its old
+  // charges may have been pruned), and a session visit is billed per session.
   for (const enc of state.encounters.values()) {
-    if (enc.status !== "active") continue;
+    if (enc.sessionOf !== undefined) continue;
+    const billable = enc.status === "active" ||
+      (enc.status === "discharged" && enc.claimFiledAt === undefined && !newClaims.has(`CLM-${enc.id}`));
+    if (!billable) continue;
     if (billedAdmin.has(enc.id)) continue;
     newCharges = appendCharge(newCharges, clock, enc.id, enc.patientId, "administration", "Administration fee");
     billedAdmin.add(enc.id);
@@ -99,11 +108,21 @@ export function billingHandler(state: HospitalState, clock: Clock, _queue: Event
 
   // One claim per encounter. The claimFiledAt marker outlives the claim, which cleanup.ts prunes once settled.
   // Charges that arrive after filing are not billed: the claim keeps the total it was filed with.
+  // A claim waits for the encounter's open orders: it is skipped while labs, imaging, surgery or
+  // dialysis are pending, unless the encounter ended more than a sim-day ago.
+  const openOrderEncounters = new Set<string>();
+  for (const o of state.labOrders.values()) if (o.status !== "resulted") openOrderEncounters.add(o.encounterId);
+  for (const o of state.radiologyOrders.values()) if (o.status === "ordered" || o.status === "scheduled") openOrderEncounters.add(o.encounterId);
+  for (const o of state.surgeryOrders.values()) if (o.status === "scheduled" || o.status === "in-progress") openOrderEncounters.add(o.encounterId);
+  for (const s of state._dialysis?.sessions ?? []) if (s.status !== "completed") openOrderEncounters.add(s.encounterId);
+
   let filedEncounters: Map<string, Encounter> | null = null;
   for (const enc of state.encounters.values()) {
     if (enc.status !== "discharged" || enc.claimFiledAt !== undefined) continue;
     const claimId = `CLM-${enc.id}`;
     if (newClaims.has(claimId)) continue;
+    if (enc.endTime !== null && openOrderEncounters.has(enc.id) &&
+        clock.hospitalTimeMs - enc.endTime <= CLAIM_ORDER_WAIT_TICKS * 60000) continue;
 
     const encCharges = Array.from(newCharges.values()).filter(c => c.encounterId === enc.id);
     const total = encCharges.reduce((s, c) => s + c.amount, 0);
@@ -132,6 +151,7 @@ export function billingHandler(state: HospitalState, clock: Clock, _queue: Event
       chartProcedureNames: chart?.procedures?.map(p => p.name) ?? [],
       billedProcedureChargeCount: 0,
       chartCoded: (chart?.status ?? "open") === "coded",
+      perSession: enc.sessionOf !== undefined,
       encounterDurationTicks: (enc.endTime && enc.startTime) ? Math.round((enc.endTime - enc.startTime) / 60000) : 0,
       existingDenialCode: null,
       coveredAmount: 0,
@@ -212,6 +232,7 @@ export function billingHandler(state: HospitalState, clock: Clock, _queue: Event
         chartProcedureNames: encChart?.procedures?.map(p => p.name) ?? [],
         billedProcedureChargeCount: procCharges.length,
         chartCoded: encChart?.status === "coded",
+        perSession: claimEnc?.sessionOf !== undefined,
         encounterDurationTicks: 0,
         existingDenialCode: claim.denialReason,
         coveredAmount: claim.coveredAmount,

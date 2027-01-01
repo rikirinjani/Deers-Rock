@@ -1,10 +1,14 @@
 import type { HospitalState } from "./state-store.js";
 import type { Clock } from "./clock.js";
 import { EventQueue } from "./event-queue.js";
-import type { Charge } from "../patient/schema.js";
+import type { Charge, Encounter, MedicalChart, PayerType } from "../patient/schema.js";
 import { appendCharge } from "./charge-generator.js";
 import { radiotherapyPrice } from "./price-tables.js";
 import { C } from "./world-counters.js";
+import { clinicSlotTick } from "./appointment-scheduling.js";
+import { shiftAt } from "../agent/roster.js";
+import { chartId } from "./medical-records.js";
+import { assignPayer } from "./finance.js";
 
 export type RadiotherapyModality = "external_beam" | "brachytherapy" | "stereotactic" | "imrt" | "electron";
 
@@ -21,6 +25,10 @@ export interface RtPlan {
   radiationOncologistId: string | null;
   physicistId: string | null;
   therapistId: string | null;
+  /** Tick of the next fraction's working-day session (absent on older snapshots). */
+  nextSessionTick?: number;
+  /** Payer the fraction visits are billed to; falls back to the plan encounter's payer. */
+  payer?: PayerType;
 }
 
 export interface RtFraction {
@@ -49,6 +57,26 @@ const MODALITY_BY_DX: Record<string, RadiotherapyModality> = {
   C16: "imrt", C25: "imrt", C32: "electron",
 };
 
+/** Procedure code of one session, by modality. */
+const PROCEDURE_BY_MODALITY: Record<RadiotherapyModality, string> = {
+  external_beam: "92.24", imrt: "92.24", electron: "92.25", brachytherapy: "92.27", stereotactic: "92.30",
+};
+
+/** Slot of a plan is the number in its id (`RT-12` → 12). */
+function planSlot(plan: RtPlan): number {
+  return Number(plan.id.split("-")[1]);
+}
+
+/**
+ * Tick of a radiotherapy session: the clinic slot at or after `notBefore`, moved
+ * forward to the next working day (Mon–Fri) when it lands on a weekend.
+ */
+export function radiotherapySlotTick(notBefore: number, slot: number): number {
+  let t = clinicSlotTick(notBefore, slot);
+  while (shiftAt(t).dayOfWeek >= 5) t += 1440;
+  return t;
+}
+
 export function initRtState(): RadiotherapyState {
   return {
     plans: [],
@@ -68,9 +96,10 @@ export function radiotherapyHandler(state: HospitalState, clock: Clock, _queue: 
   const newPlans = [...rt.plans];
   const newFracs = [...rt.fractions];
   const newEquip = [...rt.equipment];
-  // ADR-015 D7: charges map copied lazily on first delivered fraction
-  // (same pattern as ai-pharmacy.ts / dialysis.ts).
+  // ADR-015 D7: state maps are copied lazily on the first delivered session.
   let chargesMut: Map<string, Charge> | null = null;
+  let encountersMut: Map<string, Encounter> | null = null;
+  let chartsMut: Map<string, MedicalChart> | null = null;
 
   const agentPool = state._agentState?.pool;
   let oncoId: string | null = null;
@@ -91,11 +120,12 @@ export function radiotherapyHandler(state: HospitalState, clock: Clock, _queue: 
     if (!patient) continue;
     const cancerDx = patient.diagnoses.find(d => d.active && d.code.startsWith("C"));
     if (!cancerDx) continue;
-    const alreadyPlanned = newPlans.some(p => p.patientId === enc.patientId && p.status !== "completed");
-    if (alreadyPlanned) continue;
+    const hasPlan = newPlans.some(p => p.patientId === enc.patientId);
+    if (hasPlan) continue;
     if (clock.rng() > 0.6) continue;
 
     C().rtPlan++;
+    const slot = C().rtPlan;
     const modality = MODALITY_BY_DX[cancerDx.code] ?? "external_beam";
     const fractions = modality === "brachytherapy" ? 3 : modality === "stereotactic" ? 5 : modality === "electron" ? 15 : 28;
     const dosePerFrac = modality === "brachytherapy" ? 7 : modality === "stereotactic" ? 8 : modality === "electron" ? 2 : 1.8;
@@ -107,35 +137,108 @@ export function radiotherapyHandler(state: HospitalState, clock: Clock, _queue: 
       status: "planned", plannedAt: clock.hospitalTimeMs,
       startedAt: null, completedAt: null,
       radiationOncologistId: oncoId, physicistId, therapistId,
+      payer: enc.payer,
+      nextSessionTick: radiotherapySlotTick(clock.tick + 1440, slot),
     });
   }
 
+  // One fraction per session per working day. Billing follows the fraction: a
+  // session is charged to the stay that is still open, else to its own closed visit.
   for (const [pi, p] of newPlans.entries()) {
-    if (p.status === "planned" && clock.tick % 2 === 0) {
-      newPlans[pi] = { ...p, status: "in_progress", startedAt: clock.hospitalTimeMs };
-    }
-    if (p.status === "in_progress" && clock.tick % 4 === 0 && p.fractionsDelivered < p.fractionsPlanned) {
-      C().rtFrac++;
-      newFracs.push({
-        id: `FRAC-${C().rtFrac}`, planId: p.id,
-        fractionNumber: p.fractionsDelivered + 1,
-        deliveredAt: clock.hospitalTimeMs,
-        doseGy: p.dosePerFractionGy,
-        notes: "Patient tolerated well",
-        therapistId,
-      });
-      newPlans[pi] = { ...p, fractionsDelivered: p.fractionsDelivered + 1 };
-      // ADR-015 D7: bill per delivered fraction by modality, appended in the
-      // same deterministic loop order as fraction delivery.
-      if (chargesMut === null) chargesMut = new Map(state.charges);
-      const unitPrice = radiotherapyPrice(p.modality);
-      appendCharge(chargesMut, clock, p.encounterId, p.patientId, "radiotherapy",
-        `Radiotherapy fraction ${p.fractionsDelivered + 1} (${p.modality})`, undefined,
-        { code: p.modality, unitPrice, quantity: 1 });
-    }
-    if (p.status === "in_progress" && p.fractionsDelivered >= p.fractionsPlanned) {
+    if (p.status === "completed" || p.status === "paused") continue;
+    if (p.fractionsDelivered >= p.fractionsPlanned) {
       newPlans[pi] = { ...p, status: "completed", completedAt: clock.hospitalTimeMs };
+      continue;
     }
+    const patient = state.patients.get(p.patientId);
+    if (!patient || patient.morgueId !== null) {
+      newPlans[pi] = { ...p, status: "paused" };
+      continue;
+    }
+    const slot = planSlot(p);
+    const nextTick = p.nextSessionTick;
+    if (nextTick === undefined) {
+      // Plan from an older snapshot: schedule it, deliver on a later call.
+      newPlans[pi] = { ...p, nextSessionTick: radiotherapySlotTick(clock.tick, slot) };
+      continue;
+    }
+    if (clock.tick < nextTick) continue;
+
+    C().rtFrac++;
+    const fractionNumber = p.fractionsDelivered + 1;
+    newFracs.push({
+      id: `FRAC-${C().rtFrac}`, planId: p.id,
+      fractionNumber,
+      deliveredAt: clock.hospitalTimeMs,
+      doseGy: p.dosePerFractionGy,
+      notes: "Patient tolerated well",
+      therapistId,
+    });
+    const last = fractionNumber >= p.fractionsPlanned;
+    const updated: RtPlan = {
+      ...p,
+      fractionsDelivered: fractionNumber,
+      startedAt: p.startedAt ?? clock.hospitalTimeMs,
+      status: last ? "completed" : "in_progress",
+      completedAt: last ? clock.hospitalTimeMs : p.completedAt,
+    };
+    if (!last) updated.nextSessionTick = radiotherapySlotTick(Math.max(nextTick + 1440, clock.tick + 1), slot);
+    newPlans[pi] = updated;
+
+    // Bill the active inpatient stay when there is one (no visit), else this session's visit.
+    let encounterId: string | null = null;
+    for (const enc of state.encounters.values()) {
+      if (enc.patientId === p.patientId && enc.type === "inpatient" && enc.status === "active") { encounterId = enc.id; break; }
+    }
+    const dx = patient.diagnoses.find(d => d.active && d.code.startsWith("C")) ?? patient.diagnoses[0];
+    const dxCode = dx?.code ?? "UNKNOWN";
+    const dxName = dx?.name ?? "UNKNOWN";
+    const procedure = { code: PROCEDURE_BY_MODALITY[p.modality], name: `Radiotherapy (${p.modality})`, date: clock.hospitalTimeMs };
+    if (encounterId === null) {
+      encounterId = `RTV-${slot}-${fractionNumber}`;
+      const payer = p.payer
+        ?? state.encounters.get(p.encounterId)?.payer
+        ?? assignPayer(patient, undefined, clock.rngSeed);
+      if (encountersMut === null) encountersMut = new Map(state.encounters);
+      encountersMut.set(encounterId, {
+        id: encounterId,
+        patientId: p.patientId,
+        type: "outpatient",
+        status: "discharged",
+        startTime: clock.hospitalTimeMs - 15 * 60000,
+        endTime: clock.hospitalTimeMs,
+        primaryDiagnosis: dxCode,
+        payer,
+        sessionOf: "radiotherapy",
+      });
+      const chartKey = chartId(encounterId);
+      if (chartsMut === null) chartsMut = new Map(state.medicalCharts);
+      chartsMut.set(chartKey, {
+        id: chartKey,
+        encounterId,
+        patientId: p.patientId,
+        status: "open",
+        createdAt: clock.hospitalTimeMs,
+        completedAt: null,
+        diagnoses: [{ code: dxCode, name: dxName, type: "primary" }],
+        procedures: [procedure],
+        coder: null,
+      });
+    } else {
+      // A stay keeps one chart: document the session there when it exists.
+      const chartKey = chartId(encounterId);
+      const chart = (chartsMut ?? state.medicalCharts).get(chartKey);
+      if (chart !== undefined && !chart.procedures.some(pr => pr.name === procedure.name)) {
+        if (chartsMut === null) chartsMut = new Map(state.medicalCharts);
+        chartsMut.set(chartKey, { ...chart, procedures: [...chart.procedures, procedure] });
+      }
+    }
+
+    if (chargesMut === null) chargesMut = new Map(state.charges);
+    const unitPrice = radiotherapyPrice(p.modality);
+    appendCharge(chargesMut, clock, encounterId, p.patientId, "radiotherapy",
+      `Radiotherapy fraction ${fractionNumber} (${p.modality})`, undefined,
+      { code: p.modality, unitPrice, quantity: 1 });
   }
 
   for (const [ei, e] of newEquip.entries()) {
@@ -151,5 +254,7 @@ export function radiotherapyHandler(state: HospitalState, clock: Clock, _queue: 
     ...state,
     _radiotherapy: { plans: newPlans, fractions: newFracs, equipment: newEquip },
     ...(chargesMut !== null ? { charges: chargesMut } : {}),
+    ...(encountersMut !== null ? { encounters: encountersMut } : {}),
+    ...(chartsMut !== null ? { medicalCharts: chartsMut } : {}),
   };
 }
